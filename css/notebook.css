@@ -1,0 +1,489 @@
+/* Real Physical Notebook & Write-Anywhere Surface Styles */
+
+.book-wrapper {
+  perspective: 2200px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 18px 8px;
+}
+
+.book-cover {
+  position: relative;
+  background: var(--cover-color);
+  border-radius: 14px;
+  padding: 9px 12px 11px;
+  box-shadow:
+    0 26px 52px rgba(0, 0, 0, 0.48),
+    0 8px 18px rgba(0, 0, 0, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.35s ease, width 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  max-width: 1140px;
+  width: 100%;
+  height: 100%;
+  max-height: 760px;
+}
+
+.book-cover.single-mode {
+  max-width: 630px;
+}
+
+.book-cover::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 245, 225, 0.16);
+  pointer-events: none;
+}
+
+.pages-shell {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  border-radius: 7px;
+  background: var(--paper-bg);
+  box-shadow:
+    -4px 2px 0 -1px var(--paper-bg-alt),
+    -7px 4px 0 -2px rgba(0,0,0,0.16),
+    4px 2px 0 -1px var(--paper-bg-alt),
+    7px 4px 0 -2px rgba(0,0,0,0.16),
+    0 4px 14px rgba(0,0,0,0.28);
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+/* Subtle cotton paper grain */
+.pages-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.038;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 5;
+}
+
+.nb-page {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--paper-bg);
+  color: var(--paper-ink);
+  overflow: hidden;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.nb-page.left-page {
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: inset -22px 0 28px -18px rgba(0, 0, 0, 0.22);
+}
+
+.nb-page.right-page {
+  box-shadow: inset 22px 0 28px -18px rgba(0, 0, 0, 0.22);
+}
+
+/* Center Spine */
+.spine-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  pointer-events: none;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.book-cover.single-mode .spine-gutter {
+  left: 0;
+  transform: translateX(-4px);
+}
+
+.spine-stitched {
+  background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.12) 42%, rgba(0,0,0,0.22) 50%, rgba(0,0,0,0.12) 58%, transparent 100%);
+}
+
+.spiral-ring {
+  width: 26px;
+  height: 9px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #d7d2c8 0%, #8c8478 48%, #4d4740 100%);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.6);
+  position: relative;
+}
+.spiral-ring::before, .spiral-ring::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(20,16,12,0.55);
+}
+.spiral-ring::before { left: -3px; }
+.spiral-ring::after { right: -3px; }
+
+/* Page Header */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 58px 8px 54px;
+  border-bottom: 1.5px solid var(--paper-margin);
+  min-height: 50px;
+  z-index: 6;
+  position: relative;
+}
+
+.book-cover[data-paper-style="blank"] .page-header,
+.book-cover[data-paper-style="dots"] .page-header,
+.book-cover[data-paper-style="grid"] .page-header {
+  padding-left: 26px;
+  border-bottom-color: var(--paper-line);
+}
+
+.page-title-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--paper-ink);
+  width: 100%;
+  min-width: 0;
+}
+.page-title-input::placeholder {
+  color: var(--paper-muted);
+  opacity: 0.65;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.page-date-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 11.5px;
+  color: var(--paper-muted);
+  text-align: right;
+  width: 100px;
+  flex-shrink: 0;
+}
+
+/* WRITE-ANYWHERE PAPER SURFACE */
+.page-surface {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 6;
+  cursor: text;
+  min-height: 0;
+  background-attachment: local;
+}
+
+.page-surface.draw-mode {
+  cursor: crosshair;
+}
+
+/* Ruled paper */
+.book-cover[data-paper-style="ruled"] .page-surface {
+  background-image:
+    linear-gradient(90deg, transparent 42px, var(--paper-margin) 42px, var(--paper-margin) 43.5px, transparent 43.5px),
+    repeating-linear-gradient(to bottom, transparent 0px, transparent calc(var(--line-h) - 1px), var(--paper-line) calc(var(--line-h) - 1px), var(--paper-line) var(--line-h));
+}
+
+.book-cover[data-paper-style="wide"] {
+  --line-h: 38px;
+}
+.book-cover[data-paper-style="wide"] .page-surface {
+  background-image:
+    linear-gradient(90deg, transparent 42px, var(--paper-margin) 42px, var(--paper-margin) 43.5px, transparent 43.5px),
+    repeating-linear-gradient(to bottom, transparent 0px, transparent calc(var(--line-h) - 1px), var(--paper-line) calc(var(--line-h) - 1px), var(--paper-line) var(--line-h));
+}
+
+.book-cover[data-paper-style="dots"] .page-surface {
+  background-image: radial-gradient(circle, var(--paper-line) 1.35px, transparent 1.35px);
+  background-size: 24px 24px;
+  background-position: 12px 10px;
+}
+
+.book-cover[data-paper-style="grid"] .page-surface {
+  background-image:
+    linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.book-cover[data-paper-style="blank"] .page-surface {
+  background-image: none;
+}
+
+/* Freehand Ink Drawing Canvas */
+.ink-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 620px;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.page-surface.draw-mode .ink-canvas {
+  pointer-events: auto;
+  z-index: 20;
+}
+
+/* Freeform Write-Anywhere Text Blocks */
+.blocks-layer {
+  position: relative;
+  width: 100%;
+  min-height: 620px;
+  z-index: 10;
+}
+
+.free-block {
+  position: absolute;
+  min-width: 140px;
+  max-width: calc(100% - 20px);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.free-block:hover,
+.free-block:focus-within {
+  border-color: rgba(180, 145, 95, 0.35);
+  background: rgba(255, 250, 240, 0.18);
+}
+
+.block-controls {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  background: rgba(34, 28, 22, 0.88);
+  color: #f4ead6;
+  padding: 2px 6px;
+  border-radius: 6px 6px 0 0;
+  font-size: 10px;
+  z-index: 15;
+}
+
+.free-block:hover .block-controls,
+.free-block:focus-within .block-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.block-drag-handle {
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-right: 4px;
+}
+.block-drag-handle:active { cursor: grabbing; }
+
+.block-editor {
+  outline: none;
+  font-family: var(--page-font);
+  font-size: var(--page-font-size);
+  line-height: var(--line-h);
+  color: var(--paper-ink);
+  word-wrap: break-word;
+  padding: 0 6px;
+  min-height: var(--line-h);
+}
+
+.block-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--paper-muted);
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* Interactive Checklist inside blocks */
+.nb-check-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.nb-check-box {
+  cursor: pointer;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--paper-muted);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+  transform: translateY(2px);
+}
+.nb-check-row.checked .nb-check-box {
+  background: var(--cover-color);
+  border-color: var(--cover-color);
+  color: #f6f0e2;
+}
+.nb-check-row.checked .nb-check-text {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* Page Footer */
+.page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 22px 10px;
+  font-size: 11.5px;
+  color: var(--paper-muted);
+  z-index: 6;
+  user-select: none;
+}
+
+/* Satin Ribbon Bookmark */
+.ribbon-btn {
+  position: absolute;
+  top: -2px;
+  right: 22px;
+  width: 24px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 15;
+  padding: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ribbon-btn:hover { transform: translateY(3px); }
+.ribbon-shape {
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  background: rgba(150, 138, 120, 0.26);
+  transition: background-color 0.25s ease;
+}
+.ribbon-btn.bookmarked .ribbon-shape {
+  background: #c44536;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.25);
+}
+.ribbon-btn.bookmarked { height: 46px; }
+
+/* Sticky Notes */
+.sticky-rack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 22px 4px 52px;
+  z-index: 7;
+}
+.sticky-note {
+  position: relative;
+  width: 215px;
+  padding: 8px 20px 8px 10px;
+  border-radius: 3px 3px 10px 3px;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.16);
+  font-family: 'Kalam', cursive;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #2d251c;
+  transform: rotate(-0.6deg);
+}
+.sticky-note textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  line-height: 1.35;
+  min-height: 54px;
+  overflow: hidden;
+}
+
+/* 3D Page Flip Animation */
+.flip-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 30;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  display: none;
+}
+.book-cover.single-mode .flip-overlay { width: 100%; }
+.flip-overlay.flip-next {
+  display: block;
+  right: 0;
+  transform-origin: left center;
+  animation: pageTurnNext 0.56s cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
+}
+.flip-overlay.flip-prev {
+  display: block;
+  left: 0;
+  transform-origin: right center;
+  animation: pageTurnPrev 0.56s cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
+}
+.flip-sheet {
+  width: 100%;
+  height: 100%;
+  background: var(--paper-bg);
+  border-radius: 0 6px 6px 0;
+  box-shadow: -8px 0 26px rgba(0,0,0,0.28);
+  position: relative;
+}
+.flip-overlay.flip-prev .flip-sheet {
+  border-radius: 6px 0 0 6px;
+  box-shadow: 8px 0 26px rgba(0,0,0,0.28);
+}
+.flip-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0,0,0,0.16) 0%, rgba(255,255,255,0.12) 35%, rgba(0,0,0,0.06) 100%);
+}
+
+@keyframes pageTurnNext {
+  0%   { transform: rotateY(0deg); opacity: 0.98; }
+  45%  { transform: rotateY(-88deg); opacity: 0.96; }
+  100% { transform: rotateY(-176deg); opacity: 0; }
+}
+@keyframes pageTurnPrev {
+  0%   { transform: rotateY(0deg); opacity: 0.98; }
+  45%  { transform: rotateY(88deg); opacity: 0.96; }
+  100% { transform: rotateY(176deg); opacity: 0; }
+}

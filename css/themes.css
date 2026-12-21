@@ -1,0 +1,134 @@
+:root {
+  --desk-bg: #2b241e;
+  --desk-pattern: radial-gradient(circle at 20% 20%, rgba(255,235,205,0.06) 0%, transparent 55%), radial-gradient(circle at 85% 80%, rgba(0,0,0,0.28) 0%, transparent 60%);
+  --sidebar-bg: #201a15;
+  --sidebar-border: rgba(245, 236, 220, 0.1);
+  --sidebar-text: #ebe2d3;
+  --sidebar-muted: #a69987;
+  --toolbar-bg: rgba(32, 26, 21, 0.94);
+  --paper-bg: #f4edd9;
+  --paper-bg-alt: #ede4cb;
+  --paper-line: rgba(116, 138, 160, 0.28);
+  --paper-margin: rgba(196, 94, 82, 0.36);
+  --paper-ink: #2b2520;
+  --paper-muted: #7a6f61;
+  --cover-color: #2f5241;
+  --line-h: 32px;
+  --page-font: 'Lora', Georgia, serif;
+  --page-font-size: 16.5px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--desk-bg);
+  background-image: var(--desk-pattern);
+  color: var(--sidebar-text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Desk Ambience Themes */
+body[data-desk="walnut"] {
+  --desk-bg: #2b241e;
+  --desk-pattern: repeating-linear-gradient(92deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 2px, transparent 2px, transparent 14px), radial-gradient(circle at 25% 15%, rgba(212,175,125,0.08), transparent 55%);
+  --sidebar-bg: #201a15;
+  --toolbar-bg: rgba(32, 26, 21, 0.94);
+}
+body[data-desk="sage-felt"] {
+  --desk-bg: #2a332d;
+  --desk-pattern: radial-gradient(circle at 30% 20%, rgba(210,235,215,0.07), transparent 55%), radial-gradient(circle at 80% 80%, rgba(10,20,15,0.28), transparent 60%);
+  --sidebar-bg: #1f2722;
+  --toolbar-bg: rgba(31, 39, 34, 0.94);
+}
+body[data-desk="linen"] {
+  --desk-bg: #cfc4b2;
+  --desk-pattern: repeating-linear-gradient(0deg, rgba(90,75,55,0.03) 0px, rgba(90,75,55,0.03) 1px, transparent 1px, transparent 4px), repeating-linear-gradient(90deg, rgba(90,75,55,0.03) 0px, rgba(90,75,55,0.03) 1px, transparent 1px, transparent 4px);
+  --sidebar-bg: #2c2621;
+  --toolbar-bg: rgba(44, 38, 33, 0.94);
+}
+body[data-desk="slate"] {
+  --desk-bg: #232933;
+  --desk-pattern: radial-gradient(circle at 20% 20%, rgba(145,175,215,0.08), transparent 55%), radial-gradient(circle at 85% 85%, rgba(0,0,0,0.3), transparent 55%);
+  --sidebar-bg: #1a1f27;
+  --toolbar-bg: rgba(26, 31, 39, 0.94);
+}
+body[data-desk="terracotta"] {
+  --desk-bg: #3b2824;
+  --desk-pattern: radial-gradient(circle at 25% 20%, rgba(235,175,145,0.09), transparent 55%), radial-gradient(circle at 80% 85%, rgba(0,0,0,0.3), transparent 60%);
+  --sidebar-bg: #2b1d1a;
+  --toolbar-bg: rgba(43, 29, 26, 0.94);
+}
+
+/* Eye-Comfort Paper Tints (Zero Glaring Pure White) */
+.notebook-stage[data-paper="cream"] {
+  --paper-bg: #f4edd9;
+  --paper-bg-alt: #ede4cb;
+  --paper-line: rgba(116, 138, 160, 0.28);
+  --paper-margin: rgba(196, 94, 82, 0.36);
+  --paper-ink: #2b2520;
+  --paper-muted: #7a6f61;
+}
+.notebook-stage[data-paper="sage"] {
+  --paper-bg: #e7efe4;
+  --paper-bg-alt: #dde7d9;
+  --paper-line: rgba(95, 132, 108, 0.28);
+  --paper-margin: rgba(176, 102, 92, 0.3);
+  --paper-ink: #223027;
+  --paper-muted: #5d7264;
+}
+.notebook-stage[data-paper="sepia"] {
+  --paper-bg: #ecdfc6;
+  --paper-bg-alt: #e3d3b6;
+  --paper-line: rgba(138, 114, 84, 0.3);
+  --paper-margin: rgba(178, 86, 72, 0.38);
+  --paper-ink: #34281d;
+  --paper-muted: #7d6952;
+}
+.notebook-stage[data-paper="blush"] {
+  --paper-bg: #f3e8e5;
+  --paper-bg-alt: #eadbd7;
+  --paper-line: rgba(154, 118, 122, 0.26);
+  --paper-margin: rgba(192, 94, 106, 0.35);
+  --paper-ink: #352527;
+  --paper-muted: #82696c;
+}
+.notebook-stage[data-paper="sky"] {
+  --paper-bg: #e6eef4;
+  --paper-bg-alt: #dce6ee;
+  --paper-line: rgba(92, 124, 152, 0.26);
+  --paper-margin: rgba(182, 96, 96, 0.32);
+  --paper-ink: #1f2c38;
+  --paper-muted: #5d7082;
+}
+.notebook-stage[data-paper="midnight"] {
+  --paper-bg: #22262c;
+  --paper-bg-alt: #1d2127;
+  --paper-line: rgba(154, 174, 198, 0.14);
+  --paper-margin: rgba(214, 108, 100, 0.28);
+  --paper-ink: #e5dfd2;
+  --paper-muted: #939ba6;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(180, 165, 145, 0.25); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(180, 165, 145, 0.45); }
+
+/* Focus Mode */
+body.focus-mode #sidebar,
+body.focus-mode #top-bar-extra {
+  display: none !important;
+}
+
+@media print {
+  body { background: #fff !important; color: #000 !important; overflow: visible !important; }
+  #sidebar, #nb-top-toolbar, #format-bar, #bottom-nav, .ribbon-btn, .sticky-del, .block-controls { display: none !important; }
+  .book-cover { box-shadow: none !important; background: transparent !important; max-height: none !important; padding: 0 !important; }
+  .pages-shell { box-shadow: none !important; overflow: visible !important; }
+}

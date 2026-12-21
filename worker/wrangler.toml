@@ -1,0 +1,12 @@
+name = "folio-studio-backend"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+# Create a D1 database with:
+#   npx wrangler d1 create folio-studio-db
+# Then paste the returned database_id below and run:
+#   npx wrangler d1 execute folio-studio-db --remote --file=./schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "folio-studio-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
