@@ -9,4 +9,4 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "folio-studio-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "65fe81f8-3402-4137-93f4-feb436dce938"
