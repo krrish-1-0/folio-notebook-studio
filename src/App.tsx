@@ -36,6 +36,7 @@ export default function App() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [view, setView] = useState<'home' | 'editor'>('editor');
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [tool, setTool] = useState<DrawTool>('type');
   const [inkColor, setInkColor] = useState('#2b2520');
@@ -47,13 +48,15 @@ export default function App() {
 
   const filteredNotebooks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return state.notebooks;
-    return state.notebooks.filter(
-      (n) =>
+    return state.notebooks.filter((n) => {
+      if (selectedFolderId && n.folderId !== selectedFolderId) return false;
+      if (!q) return true;
+      return (
         n.name.toLowerCase().includes(q) ||
         n.pages.some((p) => p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q))
-    );
-  }, [search, state.notebooks]);
+      );
+    });
+  }, [search, selectedFolderId, state.notebooks]);
 
   const openInNewBrowserTab = (nbId: string) => {
     const url = new URL(window.location.href);
@@ -170,7 +173,7 @@ export default function App() {
               onClick={() => {
                 const name = prompt('Notebook name:', 'New Notebook');
                 if (name) {
-                  store.createNotebook(name);
+                  store.createNotebook(name, selectedFolderId);
                   setView('editor');
                 }
               }}
@@ -192,6 +195,53 @@ export default function App() {
 
         <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
           <div className="text-[10px] uppercase tracking-wider text-[#9c8f7d] px-2 mb-1">
+            Folders ({state.folders.length})
+          </div>
+          <button
+            onClick={() => setSelectedFolderId(null)}
+            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition ${
+              selectedFolderId === null ? 'bg-white/10 text-[#f8e6bd] font-medium' : 'text-[#cbbda9] hover:bg-white/5'
+            }`}
+          >
+            <span>All Notebooks</span>
+            <span className="opacity-60">{state.notebooks.length}</span>
+          </button>
+          {state.folders.map((folder) => {
+            const count = state.notebooks.filter((n) => n.folderId === folder.id).length;
+            const isSel = selectedFolderId === folder.id;
+            return (
+              <div
+                key={folder.id}
+                onClick={() => {
+                  setSelectedFolderId(folder.id);
+                  setView('home');
+                }}
+                className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
+                  isSel ? 'bg-[#c9a25e]/20 text-[#f8e6bd] font-medium' : 'text-[#cbbda9] hover:bg-white/5'
+                }`}
+              >
+                <span className="truncate">📁 {folder.name}</span>
+                <div className="flex items-center gap-1">
+                  <span className="opacity-60">{count}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm(`Delete folder "${folder.name}"? (Notebooks will be kept)`)) {
+                        store.deleteFolder(folder.id);
+                        if (isSel) setSelectedFolderId(null);
+                      }
+                    }}
+                    className="p-0.5 rounded opacity-0 group-hover:opacity-80 hover:text-rose-300"
+                    title="Delete folder"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="text-[10px] uppercase tracking-wider text-[#9c8f7d] px-2 pt-3 mb-1">
             Notebooks ({filteredNotebooks.length})
           </div>
           {filteredNotebooks.map((nb) => {

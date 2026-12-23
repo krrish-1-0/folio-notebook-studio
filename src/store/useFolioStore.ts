@@ -273,6 +273,17 @@ export function useFolioStore() {
     [updateState]
   );
 
+  const deleteFolder = useCallback(
+    (folderId: string) => {
+      updateState((prev) => ({
+        ...prev,
+        folders: prev.folders.filter((f) => f.id !== folderId),
+        notebooks: prev.notebooks.map((n) => (n.folderId === folderId ? { ...n, folderId: null } : n))
+      }));
+    },
+    [updateState]
+  );
+
   const updateCurrentPage = useCallback(
     (patch: Partial<Page>) => {
       updateState((prev) => ({
@@ -338,6 +349,7 @@ export function useFolioStore() {
     createNotebook,
     deleteNotebook,
     createFolder,
+    deleteFolder,
     updateCurrentPage,
     updateNotebookMeta,
     addPage,
