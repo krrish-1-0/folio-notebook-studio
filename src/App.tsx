@@ -58,6 +58,20 @@ export default function App() {
     });
   }, [search, selectedFolderId, state.notebooks]);
 
+  const detectedLinks = useMemo(() => {
+    const text = activePage.content || '';
+    const matches = text.match(/(?:https?:\/\/|www\.)[^\s<>)"']+/gi) || [];
+    const seen = new Set<string>();
+    return matches
+      .map((raw) => raw.replace(/[.,;:!?]+$/, ''))
+      .filter((u) => {
+        if (seen.has(u)) return false;
+        seen.add(u);
+        return true;
+      })
+      .map((u) => ({ label: u.replace(/^https?:\/\//i, ''), href: u.startsWith('http') ? u : `https://${u}` }));
+  }, [activePage.content]);
+
   const openInNewBrowserTab = (nbId: string) => {
     const url = new URL(window.location.href);
     url.searchParams.set('notebook', nbId);
@@ -599,6 +613,26 @@ export default function App() {
                 canvasRef={canvasRef}
               />
             </div>
+
+            {/* Auto-Detected Clickable Links Bar */}
+            {detectedLinks.length > 0 && (
+              <div className="paper-surface flex items-center gap-1.5 px-3 py-1.5 border-t border-black/10 overflow-x-auto z-10">
+                <span className="text-[10px] uppercase tracking-wider opacity-60 shrink-0">Links:</span>
+                {detectedLinks.map((lnk) => (
+                  <a
+                    key={lnk.href}
+                    href={lnk.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#c9a25e]/20 hover:bg-[#c9a25e]/35 border border-[#c9a25e]/40 transition max-w-[240px]"
+                    title={`Open ${lnk.href}`}
+                  >
+                    <span className="truncate">{lnk.label}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            )}
 
             {/* Bottom Page Navigation */}
             <div className="paper-surface flex items-center justify-between px-3 py-2 border-t border-black/10 text-xs z-10">
