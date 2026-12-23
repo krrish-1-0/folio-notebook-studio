@@ -36,6 +36,7 @@ import {
   X
 } from 'lucide-react';
 import { BookPage } from './components/BookPage';
+import { HomeDashboard } from './components/HomeDashboard';
 import { createBlankPage, useFolioStore } from './store/useFolioStore';
 import {
   BindingStyle,
@@ -176,15 +177,38 @@ export default function App() {
     });
   }, [search, selectedFolderId, state.notebooks]);
 
-  const totalPages = useMemo(
-    () => state.notebooks.reduce((sum, n) => sum + n.pages.length, 0),
-    [state.notebooks]
-  );
-
   const totalBookmarks = useMemo(
     () => activeNotebook.pages.filter((p) => p.bookmarked).length,
     [activeNotebook.pages]
   );
+
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `folio-studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportBackup = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (store.replaceAllState(parsed)) {
+          setSelectedFolderId(null);
+          setView('home');
+        } else {
+          alert('Invalid backup file.');
+        }
+      } catch {
+        alert('Could not read backup file.');
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const openInNewBrowserTab = (nbId: string) => {
     const url = new URL(window.location.href);
@@ -241,10 +265,11 @@ export default function App() {
     a.click();
   };
 
-  const handleCreateNotebook = () => {
+  const handleCreateNotebook = (folderOverride?: string | null) => {
+    const targetFolder = typeof folderOverride === 'undefined' ? selectedFolderId : folderOverride;
     const name = prompt('Notebook name:', 'Untitled Notebook');
     if (name) {
-      store.createNotebook(name, selectedFolderId);
+      store.createNotebook(name, targetFolder);
       setView('editor');
       setSidebarOpen(false);
     }
@@ -252,7 +277,7 @@ export default function App() {
 
   const handleCreateFolder = () => {
     const name = prompt('Folder name:', 'New Folder');
-    if (name) store.createFolder(name);
+    if (name) store.createFolder(name, selectedFolderId);
   };
 
   const statusBadge = {
@@ -335,7 +360,7 @@ export default function App() {
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
-              onClick={handleCreateNotebook}
+              onClick={() => handleCreateNotebook()}
               className="flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e] shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" /> New Book
@@ -567,153 +592,30 @@ export default function App() {
           </div>
         </header>
 
-        {/* HOME DASHBOARD: REAL MINI HARDCOVER BOOKSHELF */}
+        {/* HOME DASHBOARD: REAL FILE MANAGER FOLDERS + MINI HARDCOVER BOOKSHELF */}
         {view === 'home' ? (
-          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 animate-folio-in">
-            <div className="max-w-5xl mx-auto space-y-6">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h1
-                    className="text-2xl sm:text-3xl font-semibold tracking-tight text-white"
-                    style={{ fontFamily: "'Lora', Georgia, serif" }}
-                  >
-                    {selectedFolderId
-                      ? state.folders.find((f) => f.id === selectedFolderId)?.name || 'Folder'
-                      : 'Your Bookshelf'}
-                  </h1>
-                  <p className="text-xs text-zinc-400 mt-1">
-                    {state.notebooks.length} notebook{state.notebooks.length === 1 ? '' : 's'} · {totalPages} pages ·{' '}
-                    {statusBadge.label}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleCreateNotebook}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e] shadow-md"
-                  >
-                    <Plus className="w-4 h-4" /> New Notebook
-                  </button>
-                  <button
-                    onClick={handleCreateFolder}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 border border-white/[0.08]"
-                  >
-                    <FolderPlus className="w-4 h-4 text-[#c9a25e]" /> Folder
-                  </button>
-                </div>
-              </div>
-
-              {/* Folder Filter Pills */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                <button
-                  onClick={() => setSelectedFolderId(null)}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${
-                    selectedFolderId === null
-                      ? 'bg-[#c9a25e] text-[#1a140f] border-[#c9a25e]'
-                      : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-100'
-                  }`}
-                >
-                  All ({state.notebooks.length})
-                </button>
-                {state.folders.map((folder) => {
-                  const active = selectedFolderId === folder.id;
-                  const count = state.notebooks.filter((n) => n.folderId === folder.id).length;
-                  return (
-                    <button
-                      key={folder.id}
-                      onClick={() => setSelectedFolderId(folder.id)}
-                      className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border ${
-                        active
-                          ? 'bg-[#c9a25e] text-[#1a140f] border-[#c9a25e]'
-                          : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-100'
-                      }`}
-                    >
-                      <Folder className="w-3 h-3" /> {folder.name} ({count})
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Mini Hardcover Book Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pr-2">
-                {filteredNotebooks.map((nb) => {
-                  const preview = (nb.pages[0]?.content || '').trim().slice(0, 72);
-                  const hasBookmark = nb.pages.some((p) => p.bookmarked);
-                  const styleName = PAPER_STYLES.find((s) => s.id === nb.paperStyle)?.name || 'Ruled';
-                  return (
-                    <div
-                      key={nb.id}
-                      onClick={() => {
-                        store.openNotebook(nb.id);
-                        setView('editor');
-                      }}
-                      className="book-card group cursor-pointer p-5 pl-7 flex flex-col justify-between min-h-[195px]"
-                      style={{ '--card-cover': nb.coverColor } as React.CSSProperties}
-                    >
-                      {/* Ribbon peek on bookmarked notebooks */}
-                      {hasBookmark && (
-                        <div
-                          className="absolute top-0 right-5 w-4 h-7 pointer-events-none"
-                          style={{
-                            clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%)',
-                            background: 'linear-gradient(180deg, #d14d3d, #a93224)',
-                            boxShadow: '0 2px 6px rgba(0,0,0,0.35)'
-                          }}
-                          title="Contains bookmarked pages"
-                        />
-                      )}
-
-                      <div>
-                        <div className="flex items-start justify-between gap-2 pr-4">
-                          <span className="text-[10px] uppercase tracking-widest text-[#f5ebd8]/70 font-medium">
-                            {nb.binding === 'spiral' ? 'Spiral Bound' : 'Stitched Hardcover'}
-                          </span>
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openInNewBrowserTab(nb.id);
-                              }}
-                              className="p-1.5 rounded-lg bg-black/20 hover:bg-black/40 text-[#f5ebd8]"
-                              title="Open in new browser tab"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </button>
-                            {state.notebooks.length > 1 && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (confirm(`Delete "${nb.name}"?`)) store.deleteNotebook(nb.id);
-                                }}
-                                className="p-1.5 rounded-lg bg-black/20 hover:bg-rose-600/80 text-[#f5ebd8] opacity-75 hover:opacity-100"
-                                title="Delete notebook"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <h3
-                          className="mt-3 font-semibold text-lg leading-snug text-[#fdf8ee] drop-shadow-sm line-clamp-2"
-                          style={{ fontFamily: "'Lora', Georgia, serif" }}
-                        >
-                          {nb.name}
-                        </h3>
-                        <p className="text-xs text-[#f5ebd8]/70 mt-2 line-clamp-2 leading-relaxed">
-                          {preview || 'Open this hardcover notebook to write or sketch.'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-[#f5ebd8]/80 mt-4 pt-2.5 border-t border-white/15">
-                        <span>{nb.pages.length} page{nb.pages.length === 1 ? '' : 's'}</span>
-                        <span>{styleName} · {nb.paperTint}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <HomeDashboard
+            folders={state.folders}
+            notebooks={state.notebooks}
+            selectedFolderId={selectedFolderId}
+            search={search}
+            statusLabel={statusBadge.label}
+            onSelectFolder={setSelectedFolderId}
+            onOpenNotebook={(nbId) => {
+              store.openNotebook(nbId);
+              setView('editor');
+            }}
+            onOpenInNewTab={openInNewBrowserTab}
+            onCreateNotebook={handleCreateNotebook}
+            onDuplicateNotebook={store.duplicateNotebook}
+            onDeleteNotebook={store.deleteNotebook}
+            onMoveNotebook={store.moveNotebookToFolder}
+            onCreateFolder={store.createFolder}
+            onUpdateFolder={store.updateFolder}
+            onDeleteFolder={store.deleteFolder}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+          />
         ) : (
           /* EDITOR VIEW: REAL PHYSICAL HARDCOVER BOOK STAGE */
           <div className="flex-1 flex flex-col min-h-0 animate-folio-in">

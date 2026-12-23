@@ -321,13 +321,30 @@ export function useFolioStore() {
   );
 
   const createFolder = useCallback(
-    (name: string) => {
+    (name: string, parentId: string | null = null, color?: string) => {
+      const palette = ['#d4a857', '#5d9b79', '#d1735a', '#6b8ec2', '#b074a8', '#52a3a3', '#c9884c', '#8a9a5b'];
       updateState((prev) => ({
         ...prev,
         folders: [
           ...prev.folders,
-          { id: uid(), parentId: null, name: name.trim() || 'New Folder', color: '#d4a857', updatedAt: Date.now() }
+          {
+            id: uid(),
+            parentId,
+            name: name.trim() || 'New Folder',
+            color: color || palette[prev.folders.length % palette.length],
+            updatedAt: Date.now()
+          }
         ]
+      }));
+    },
+    [updateState]
+  );
+
+  const updateFolder = useCallback(
+    (folderId: string, patch: Partial<Pick<FolioState['folders'][number], 'name' | 'color' | 'parentId'>>) => {
+      updateState((prev) => ({
+        ...prev,
+        folders: prev.folders.map((f) => (f.id === folderId ? { ...f, ...patch, updatedAt: Date.now() } : f))
       }));
     },
     [updateState]
@@ -335,11 +352,61 @@ export function useFolioStore() {
 
   const deleteFolder = useCallback(
     (folderId: string) => {
+      updateState((prev) => {
+        const target = prev.folders.find((f) => f.id === folderId);
+        const fallbackParent = target ? target.parentId : null;
+        return {
+          ...prev,
+          folders: prev.folders
+            .filter((f) => f.id !== folderId)
+            .map((f) => (f.parentId === folderId ? { ...f, parentId: fallbackParent } : f)),
+          notebooks: prev.notebooks.map((n) => (n.folderId === folderId ? { ...n, folderId: fallbackParent } : n))
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const duplicateNotebook = useCallback(
+    (nbId: string) => {
+      updateState((prev) => {
+        const orig = prev.notebooks.find((n) => n.id === nbId);
+        if (!orig) return prev;
+        const copy: Notebook = {
+          ...JSON.parse(JSON.stringify(orig)),
+          id: uid(),
+          name: `${orig.name} (Copy)`,
+          updatedAt: Date.now(),
+          pages: orig.pages.map((p) => ({ ...JSON.parse(JSON.stringify(p)), id: uid() }))
+        };
+        return {
+          ...prev,
+          notebooks: [copy, ...prev.notebooks]
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const moveNotebookToFolder = useCallback(
+    (nbId: string, folderId: string | null) => {
       updateState((prev) => ({
         ...prev,
-        folders: prev.folders.filter((f) => f.id !== folderId),
-        notebooks: prev.notebooks.map((n) => (n.folderId === folderId ? { ...n, folderId: null } : n))
+        notebooks: prev.notebooks.map((n) =>
+          n.id === nbId ? { ...n, folderId, updatedAt: Date.now() } : n
+        )
       }));
+    },
+    [updateState]
+  );
+
+  const replaceAllState = useCallback(
+    (raw: any): boolean => {
+      const norm = normalizeRemoteState(raw);
+      if (!norm) return false;
+      updateState(() => norm);
+      setOpenTabs([norm.activeNotebookId]);
+      return true;
     },
     [updateState]
   );
@@ -493,8 +560,12 @@ export function useFolioStore() {
     closeTab,
     createNotebook,
     deleteNotebook,
+    duplicateNotebook,
+    moveNotebookToFolder,
     createFolder,
+    updateFolder,
     deleteFolder,
+    replaceAllState,
     updateCurrentPage,
     updatePageByIndex,
     toggleBookmark,
