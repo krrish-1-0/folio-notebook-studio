@@ -391,7 +391,7 @@ export default function App() {
                   onClick={() => {
                     const name = prompt('Notebook name:', 'New Notebook');
                     if (name) {
-                      store.createNotebook(name);
+                      store.createNotebook(name, selectedFolderId);
                       setView('editor');
                     }
                   }}
