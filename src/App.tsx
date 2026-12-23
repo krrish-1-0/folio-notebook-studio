@@ -17,8 +17,10 @@ import {
   Minus,
   PenTool,
   Plus,
+  Printer,
   Redo2,
   Search,
+  Settings,
   Sparkles,
   Square,
   Trash2,
@@ -50,6 +52,7 @@ export default function App() {
   const [brushSize, setBrushSize] = useState(3);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [wsInput, setWsInput] = useState(workspaceId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -644,6 +647,22 @@ export default function App() {
                 <option value="sepia" className="bg-zinc-900">Warm</option>
                 <option value="midnight" className="bg-zinc-900">Dark</option>
               </select>
+
+              <button
+                onClick={() => window.print()}
+                className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 shrink-0"
+                title="Print / Save as PDF"
+              >
+                <Printer className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={() => setSettingsModalOpen(true)}
+                className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 shrink-0"
+                title="Notebook settings (Rename, Cover Color, Folder)"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             {/* Minimal Book Sheet with Real Cover Border & Spine */}
@@ -777,6 +796,78 @@ export default function App() {
           </>
         )}
       </main>
+
+      {/* Notebook Settings Modal */}
+      {settingsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setSettingsModalOpen(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-[#18181b] border border-white/10 p-5 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold text-base text-white">Notebook Settings</h2>
+              <button onClick={() => setSettingsModalOpen(false)} className="p-1 rounded-lg hover:bg-white/10 text-zinc-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Notebook Name</label>
+              <input
+                value={activeNotebook.name}
+                onChange={(e) => store.updateNotebookMeta({ name: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none focus:border-white/30"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1.5">Book Cover Color</label>
+              <div className="flex items-center gap-2 flex-wrap">
+                {['#2f5241', '#2d3f63', '#944334', '#63324f', '#255259', '#4a3529', '#3f3f46', '#9c7129'].map((hex) => (
+                  <button
+                    key={hex}
+                    onClick={() => store.updateNotebookMeta({ coverColor: hex })}
+                    className={`w-7 h-7 rounded-full border-2 transition ${
+                      activeNotebook.coverColor === hex ? 'border-white scale-110' : 'border-transparent hover:scale-105'
+                    }`}
+                    style={{ background: hex }}
+                    title={hex}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={activeNotebook.coverColor}
+                  onChange={(e) => store.updateNotebookMeta({ coverColor: e.target.value })}
+                  className="w-7 h-7 rounded-full cursor-pointer bg-transparent border-0"
+                  title="Custom cover color"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Folder</label>
+              <select
+                value={activeNotebook.folderId || ''}
+                onChange={(e) => store.updateNotebookMeta({ folderId: e.target.value || null })}
+                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none"
+              >
+                <option value="" className="bg-zinc-900">No Folder (Home)</option>
+                {state.folders.map((f) => (
+                  <option key={f.id} value={f.id} className="bg-zinc-900">
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => setSettingsModalOpen(false)}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-900 hover:bg-white"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cloud Sync Modal */}
       {cloudModalOpen && (
