@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { DrawTool, Point, Stroke } from '../types';
 
 interface Props {
@@ -7,12 +7,21 @@ interface Props {
   color: string;
   brushSize: number;
   onChange: (next: Stroke[]) => void;
+  onInteract?: () => void;
   canvasRef?: React.RefObject<HTMLCanvasElement>;
 }
 
 const SHAPE_TOOLS: DrawTool[] = ['line', 'rect', 'circle', 'arrow'];
 
-export const DrawingCanvas: React.FC<Props> = ({ strokes, tool, color, brushSize, onChange, canvasRef }) => {
+export const DrawingCanvas: React.FC<Props> = ({
+  strokes,
+  tool,
+  color,
+  brushSize,
+  onChange,
+  onInteract,
+  canvasRef
+}) => {
   const internalRef = useRef<HTMLCanvasElement>(null);
   const ref = canvasRef || internalRef;
   const drawingRef = useRef(false);
@@ -20,19 +29,26 @@ export const DrawingCanvas: React.FC<Props> = ({ strokes, tool, color, brushSize
   const strokesRef = useRef<Stroke[]>(strokes);
   strokesRef.current = strokes;
 
-  const drawAll = () => {
+  const drawAll = useCallback(() => {
     const canvas = ref.current;
     if (!canvas) return;
     const parent = canvas.parentElement;
     if (!parent) return;
-    const w = parent.clientWidth;
-    const h = parent.clientHeight;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = parent.clientWidth || 1;
+    const h = parent.clientHeight || 1;
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
     const list = liveStrokeRef.current ? [...strokesRef.current, liveStrokeRef.current] : strokesRef.current;
@@ -59,7 +75,15 @@ export const DrawingCanvas: React.FC<Props> = ({ strokes, tool, color, brushSize
       } else if (st.shape === 'rect') {
         ctx.rect(x0, y0, x1 - x0, y1 - y0);
       } else if (st.shape === 'circle') {
-        ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.max(1, Math.abs(x1 - x0) / 2), Math.max(1, Math.abs(y1 - y0) / 2), 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          (x0 + x1) / 2,
+          (y0 + y1) / 2,
+          Math.max(1, Math.abs(x1 - x0) / 2),
+          Math.max(1, Math.abs(y1 - y0) / 2),
+          0,
+          0,
+          Math.PI * 2
+        );
       } else if (st.shape === 'arrow') {
         ctx.moveTo(x0, y0);
         ctx.lineTo(x1, y1);
@@ -78,14 +102,24 @@ export const DrawingCanvas: React.FC<Props> = ({ strokes, tool, color, brushSize
       ctx.stroke();
       ctx.restore();
     }
-  };
+  }, [ref]);
 
   useEffect(() => {
     drawAll();
-    const onResize = () => drawAll();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [strokes]);
+  }, [strokes, drawAll]);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const parent = canvas?.parentElement;
+    if (!parent) return;
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => drawAll());
+      ro.observe(parent);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', drawAll);
+    return () => window.removeEventListener('resize', drawAll);
+  }, [drawAll, ref]);
 
   const getPt = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -105,6 +139,7 @@ export const DrawingCanvas: React.FC<Props> = ({ strokes, tool, color, brushSize
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (tool === 'type') return;
+    onInteract?.();
     e.currentTarget.setPointerCapture(e.pointerId);
     drawingRef.current = true;
     const pt = getPt(e);
@@ -116,7 +151,7 @@ export const DrawingCanvas: React.FC<Props> = ({ strokes, tool, color, brushSize
 
     const isShape = SHAPE_TOOLS.includes(tool);
     liveStrokeRef.current = {
-      id: 'st_' + Date.now().toString(36),
+      id: 'st_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
       shape: isShape ? (tool as Stroke['shape']) : 'freehand',
       color: tool === 'highlighter' ? '#e8c547' : color,
       size: tool === 'highlighter' ? Math.max(12, brushSize * 4.5) : brushSize,

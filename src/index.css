@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --line-h: 30px;
+  --margin-x: 42px;
+  --page-font: 'Lora', Georgia, serif;
+  --page-font-size: 16px;
+}
+
 html,
 body,
 #root {
@@ -9,39 +16,428 @@ body,
   max-height: 100dvh;
   margin: 0;
   padding: 0;
-  background: #0f0f10;
+  background: radial-gradient(circle at 50% 18%, #18181d 0%, #0d0d0f 65%, #09090b 100%);
   color: #f4f4f5;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Paper Surface Styles — Dark Minimal with Crisp Book Lines */
-.paper-cream { --paper-bg: #faf6ed; --paper-ink: #1c1917; --paper-line: rgba(120, 96, 68, 0.22); }
-.paper-sage { --paper-bg: #edf4ef; --paper-ink: #16291e; --paper-line: rgba(58, 96, 72, 0.22); }
-.paper-sepia { --paper-bg: #f3e9d6; --paper-ink: #2b2117; --paper-line: rgba(112, 82, 48, 0.24); }
-.paper-midnight { --paper-bg: #17171b; --paper-ink: #ececf1; --paper-line: rgba(255, 255, 255, 0.14); }
+/* ============================================================
+   EYE-COMFORT PAPER TINTS (Real Paper Palettes + Margin Line)
+============================================================ */
+.paper-cream {
+  --paper-bg: #f4edd9;
+  --paper-bg-alt: #e9dfc4;
+  --paper-line: rgba(112, 134, 158, 0.30);
+  --paper-margin: rgba(196, 92, 80, 0.42);
+  --paper-ink: #2b2520;
+  --paper-muted: #7a6f61;
+}
+.paper-sage {
+  --paper-bg: #e7efe4;
+  --paper-bg-alt: #d8e4d4;
+  --paper-line: rgba(88, 128, 102, 0.30);
+  --paper-margin: rgba(176, 102, 92, 0.35);
+  --paper-ink: #213026;
+  --paper-muted: #5a6f61;
+}
+.paper-sepia {
+  --paper-bg: #ecdfc6;
+  --paper-bg-alt: #dfceb0;
+  --paper-line: rgba(136, 110, 78, 0.32);
+  --paper-margin: rgba(178, 84, 70, 0.42);
+  --paper-ink: #34281d;
+  --paper-muted: #7c6852;
+}
+.paper-blush {
+  --paper-bg: #f3e8e5;
+  --paper-bg-alt: #e7d6d2;
+  --paper-line: rgba(152, 114, 120, 0.28);
+  --paper-margin: rgba(192, 92, 106, 0.38);
+  --paper-ink: #352527;
+  --paper-muted: #82696c;
+}
+.paper-sky {
+  --paper-bg: #e6eef4;
+  --paper-bg-alt: #d6e2ec;
+  --paper-line: rgba(86, 120, 152, 0.28);
+  --paper-margin: rgba(182, 94, 94, 0.34);
+  --paper-ink: #1f2c38;
+  --paper-muted: #5d7082;
+}
+.paper-midnight {
+  --paper-bg: #1c1f26;
+  --paper-bg-alt: #14161b;
+  --paper-line: rgba(156, 178, 206, 0.16);
+  --paper-margin: rgba(218, 108, 100, 0.34);
+  --paper-ink: #e9e4d8;
+  --paper-muted: #8f98a6;
+}
 
-.paper-surface {
+/* ============================================================
+   PHYSICAL HARDCOVER BOOK SHELL
+============================================================ */
+.book-stage {
+  perspective: 2200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 20px 8px;
+}
+
+.book-cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1120px;
+  height: 100%;
+  max-height: 760px;
+  border-radius: 15px;
+  padding: 10px 14px 12px;
+  background-color: var(--cover-color, #2f5241);
+  background-image:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, transparent 32%, rgba(0, 0, 0, 0.22) 100%);
+  box-shadow:
+    0 32px 68px rgba(0, 0, 0, 0.68),
+    0 12px 24px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.42);
+  transition: background-color 0.35s ease, max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.book-cover.single-mode {
+  max-width: 650px;
+}
+
+/* Dashed saddle-stitch border around inside of hardcover */
+.book-cover::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 11px;
+  border: 1px dashed rgba(255, 245, 225, 0.2);
+  pointer-events: none;
+}
+
+/* Thick stacked paper page edges on both sides */
+.pages-shell {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  border-radius: 7px;
+  background: var(--paper-bg);
+  box-shadow:
+    -3px 1.5px 0 -0.5px var(--paper-bg-alt),
+    -6px 3px 0 -1.5px rgba(0, 0, 0, 0.25),
+    -8px 4px 0 -2px var(--paper-bg-alt),
+    3px 1.5px 0 -0.5px var(--paper-bg-alt),
+    6px 3px 0 -1.5px rgba(0, 0, 0, 0.25),
+    8px 4px 0 -2px var(--paper-bg-alt),
+    0 6px 18px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+/* Subtle cotton paper grain texture */
+.pages-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 6;
+}
+
+/* Individual Book Page */
+.nb-page {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   background-color: var(--paper-bg);
   color: var(--paper-ink);
+  overflow: hidden;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-.paper-ruled {
-  background-image: linear-gradient(to bottom, transparent 27px, var(--paper-line) 28px);
-  background-size: 100% 28px;
+.nb-page.left-page {
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: inset -24px 0 30px -18px rgba(0, 0, 0, 0.26);
 }
 
-.paper-dots {
-  background-image: radial-gradient(var(--paper-line) 1.25px, transparent 1.25px);
-  background-size: 22px 22px;
+.nb-page.right-page {
+  box-shadow: inset 24px 0 30px -18px rgba(0, 0, 0, 0.26);
 }
 
-.paper-grid {
+.nb-page.solo-page {
+  box-shadow: inset 20px 0 26px -18px rgba(0, 0, 0, 0.28);
+}
+
+/* Center / Left Spine Gutter */
+.spine-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  pointer-events: none;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.book-cover.single-mode .spine-gutter {
+  left: 0;
+  transform: translateX(-6px);
+}
+
+.spine-stitched {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.12) 38%,
+    rgba(0, 0, 0, 0.28) 50%,
+    rgba(0, 0, 0, 0.12) 62%,
+    transparent 100%
+  );
+}
+
+.spiral-ring {
+  width: 28px;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e5e0d8 0%, #9b9387 48%, #47423c 100%);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.52),
+    inset 0 1px 1px rgba(255, 255, 255, 0.65);
+  position: relative;
+}
+
+.spiral-ring::before,
+.spiral-ring::after {
+  content: '';
+  position: absolute;
+  top: 1.5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(14, 12, 10, 0.68);
+}
+.spiral-ring::before { left: -3px; }
+.spiral-ring::after { right: -3px; }
+
+/* Page Header (underlined red margin rule like a real notebook) */
+.nb-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 54px 8px calc(var(--margin-x) + 12px);
+  border-bottom: 1.5px solid var(--paper-margin);
+  min-height: 50px;
+  position: relative;
+  z-index: 8;
+}
+
+.book-cover[data-paper-style="blank"] .nb-page-header,
+.book-cover[data-paper-style="dots"] .nb-page-header,
+.book-cover[data-paper-style="grid"] .nb-page-header {
+  padding-left: 24px;
+  border-bottom-color: var(--paper-line);
+}
+
+.nb-page-title {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-size: 16.5px;
+  color: var(--paper-ink);
+}
+.nb-page-title::placeholder {
+  color: var(--paper-muted);
+  opacity: 0.62;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.nb-page-date {
+  width: 96px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--paper-muted);
+}
+
+/* Satin Ribbon Bookmark */
+.ribbon-btn {
+  position: absolute;
+  top: -1px;
+  right: 20px;
+  width: 24px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 22;
+  padding: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ribbon-btn:hover {
+  transform: translateY(3px);
+}
+.ribbon-btn.bookmarked {
+  height: 46px;
+}
+.ribbon-shape {
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  background: rgba(145, 134, 118, 0.28);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+.ribbon-btn.bookmarked .ribbon-shape {
+  background: linear-gradient(180deg, #d14d3d 0%, #b33829 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
+}
+
+/* Scrollable Paper Writing + Drawing Surface */
+.nb-scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 7;
+}
+
+.nb-paper-canvas {
+  position: relative;
+  min-height: 100%;
+  width: 100%;
+  background-color: var(--paper-bg);
+  background-attachment: local;
+}
+
+/* Ruled Paper with Red Vertical Margin Line */
+.book-cover[data-paper-style="ruled"] {
+  --line-h: 30px;
+}
+.book-cover[data-paper-style="ruled"] .nb-paper-canvas {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent var(--margin-x),
+      var(--paper-margin) var(--margin-x),
+      var(--paper-margin) calc(var(--margin-x) + 1.5px),
+      transparent calc(var(--margin-x) + 1.5px)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent calc(var(--line-h) - 1px),
+      var(--paper-line) calc(var(--line-h) - 1px),
+      var(--paper-line) var(--line-h)
+    );
+}
+
+/* Wide Ruled Paper */
+.book-cover[data-paper-style="wide"] {
+  --line-h: 38px;
+}
+.book-cover[data-paper-style="wide"] .nb-paper-canvas {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent var(--margin-x),
+      var(--paper-margin) var(--margin-x),
+      var(--paper-margin) calc(var(--margin-x) + 1.5px),
+      transparent calc(var(--margin-x) + 1.5px)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent calc(var(--line-h) - 1px),
+      var(--paper-line) calc(var(--line-h) - 1px),
+      var(--paper-line) var(--line-h)
+    );
+}
+
+/* Dot Grid */
+.book-cover[data-paper-style="dots"] {
+  --line-h: 28px;
+}
+.book-cover[data-paper-style="dots"] .nb-paper-canvas {
+  background-image: radial-gradient(circle, var(--paper-line) 1.35px, transparent 1.35px);
+  background-size: 24px 24px;
+  background-position: 12px 10px;
+}
+
+/* Graph Grid */
+.book-cover[data-paper-style="grid"] {
+  --line-h: 26px;
+}
+.book-cover[data-paper-style="grid"] .nb-paper-canvas {
   background-image:
     linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-size: 26px 26px;
+}
+
+/* Blank Cotton Paper */
+.book-cover[data-paper-style="blank"] {
+  --line-h: 30px;
+}
+.book-cover[data-paper-style="blank"] .nb-paper-canvas {
+  background-image: none;
+}
+
+/* Writing Textarea & Read/Links Overlay — exact line-height alignment */
+.nb-editor-text {
+  width: 100%;
+  min-height: 100%;
+  height: auto;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  color: var(--paper-ink);
+  font-family: var(--page-font);
+  font-size: var(--page-font-size);
+  line-height: var(--line-h);
+  padding: 0 22px 28px calc(var(--margin-x) + 12px);
+  display: block;
+}
+
+.book-cover[data-paper-style="blank"] .nb-editor-text,
+.book-cover[data-paper-style="dots"] .nb-editor-text,
+.book-cover[data-paper-style="grid"] .nb-editor-text {
+  padding-left: 24px;
+}
+
+.nb-editor-text::placeholder {
+  color: var(--paper-muted);
+  opacity: 0.55;
+  font-style: italic;
 }
 
 .ink-canvas {
@@ -50,51 +446,278 @@ body,
   user-select: none;
 }
 
+/* Page Footer */
+.nb-page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 20px 9px;
+  font-size: 11px;
+  color: var(--paper-muted);
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  position: relative;
+  z-index: 8;
+  user-select: none;
+}
+
+/* 3D Page Flip Animation */
+.flip-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 30;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  display: none;
+}
+.book-cover.single-mode .flip-overlay {
+  width: 100%;
+}
+.flip-overlay.flip-next {
+  display: block;
+  right: 0;
+  transform-origin: left center;
+  animation: pageTurnNext 0.52s cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
+}
+.flip-overlay.flip-prev {
+  display: block;
+  left: 0;
+  transform-origin: right center;
+  animation: pageTurnPrev 0.52s cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
+}
+.flip-sheet {
+  width: 100%;
+  height: 100%;
+  background: var(--paper-bg);
+  border-radius: 0 6px 6px 0;
+  box-shadow: -8px 0 26px rgba(0, 0, 0, 0.34);
+  position: relative;
+}
+.flip-overlay.flip-prev .flip-sheet {
+  border-radius: 6px 0 0 6px;
+  box-shadow: 8px 0 26px rgba(0, 0, 0, 0.34);
+}
+.flip-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.18) 0%,
+    rgba(255, 255, 255, 0.14) 36%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+}
+
+@keyframes pageTurnNext {
+  0%   { transform: rotateY(0deg); opacity: 0.98; }
+  45%  { transform: rotateY(-88deg); opacity: 0.95; }
+  100% { transform: rotateY(-176deg); opacity: 0; }
+}
+@keyframes pageTurnPrev {
+  0%   { transform: rotateY(0deg); opacity: 0.98; }
+  45%  { transform: rotateY(88deg); opacity: 0.95; }
+  100% { transform: rotateY(176deg); opacity: 0; }
+}
+
+/* ============================================================
+   HOME DASHBOARD: MINI HARDCOVER BOOK CARDS
+============================================================ */
+.book-card {
+  position: relative;
+  border-radius: 5px 12px 12px 5px;
+  background-color: var(--card-cover, #2f5241);
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    transparent 45%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  box-shadow:
+    3px 0 0 -1px rgba(244, 237, 217, 0.85),
+    6px 1px 0 -2px rgba(224, 212, 184, 0.72),
+    8px 2px 0 -2px rgba(0, 0, 0, 0.28),
+    0 14px 28px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.book-card:hover {
+  transform: translateY(-4px) rotate(-0.4deg);
+  box-shadow:
+    3px 0 0 -1px rgba(244, 237, 217, 0.9),
+    6px 1px 0 -2px rgba(224, 212, 184, 0.8),
+    9px 2px 0 -2px rgba(0, 0, 0, 0.32),
+    0 22px 38px rgba(0, 0, 0, 0.56),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24);
+}
+
+/* Stitched spine band on left edge of mini book card */
+.book-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 55%,
+    rgba(0, 0, 0, 0.22) 92%,
+    transparent 100%
+  );
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+
+/* Embossed dashed frame inside mini book card */
+.book-card::after {
+  content: '';
+  position: absolute;
+  inset: 7px 9px 7px 20px;
+  border: 1px dashed rgba(255, 245, 225, 0.22);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
 /* Clean scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(201, 162, 94, 0.25); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(201, 162, 94, 0.45); }
+::-webkit-scrollbar-thumb { background: rgba(201, 162, 94, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(201, 162, 94, 0.5); }
 
-/* Smooth Notion / Apple Notes Micro-Interactions & Animations */
+/* Smooth micro-interactions */
 @keyframes folioFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.992);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(8px) scale(0.992); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.paper-surface,
-main > div {
-  animation: folioFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+.animate-folio-in {
+  animation: folioFadeUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 button,
 a,
 select {
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.18s ease,
     border-color 0.18s ease,
-    opacity 0.16s ease,
+    opacity 0.15s ease,
     box-shadow 0.2s ease;
 }
-
 button:active:not(:disabled) {
-  transform: scale(0.965);
+  transform: scale(0.96);
+}
+
+/* Focus Mode */
+body.focus-mode aside {
+  display: none !important;
+}
+
+/* Phone / Mobile Responsive Adjustments */
+@media (max-width: 768px) {
+  :root {
+    --margin-x: 28px;
+    --page-font-size: 15.5px;
+  }
+
+  .book-stage {
+    padding: 6px 8px 4px;
+  }
+
+  .book-cover,
+  .book-cover.single-mode {
+    max-width: 100%;
+    max-height: none;
+    padding: 6px 7px 8px;
+    border-radius: 11px;
+  }
+
+  .nb-page-header {
+    padding: 10px 46px 7px calc(var(--margin-x) + 10px);
+    min-height: 44px;
+  }
+
+  .book-cover[data-paper-style="blank"] .nb-page-header,
+  .book-cover[data-paper-style="dots"] .nb-page-header,
+  .book-cover[data-paper-style="grid"] .nb-page-header {
+    padding-left: 16px;
+  }
+
+  .nb-editor-text {
+    padding: 0 14px 24px calc(var(--margin-x) + 10px);
+  }
+
+  .book-cover[data-paper-style="blank"] .nb-editor-text,
+  .book-cover[data-paper-style="dots"] .nb-editor-text,
+  .book-cover[data-paper-style="grid"] .nb-editor-text {
+    padding-left: 16px;
+  }
+
+  .nb-page-date {
+    width: 78px;
+    font-size: 10.5px;
+  }
+
+  .ribbon-btn {
+    right: 12px;
+    width: 20px;
+  }
+}
+
+/* Clean Print / Export to PDF */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  aside,
+  header,
+  .no-print,
+  .ribbon-btn {
+    display: none !important;
+  }
+  .book-stage {
+    padding: 0 !important;
+  }
+  .book-cover {
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+  }
+  .book-cover::before,
+  .pages-shell::after {
+    display: none !important;
+  }
+  .pages-shell {
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .nb-scroll-wrap {
+    overflow: visible !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .paper-surface,
-  main > div {
-    animation: none;
+  .animate-folio-in,
+  .flip-overlay.flip-next,
+  .flip-overlay.flip-prev {
+    animation: none !important;
   }
   button,
   a,
-  select {
-    transition: none;
+  select,
+  .book-card {
+    transition: none !important;
   }
 }

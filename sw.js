@@ -1,37 +1,22 @@
-const CACHE_NAME = 'folio-studio-pwa-v8';
-const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/css/themes.css',
-  '/css/file-manager.css',
-  '/css/notebook.css',
-  '/js/store.js',
-  '/js/cloudSync.js',
-  '/js/tabs.js',
-  '/js/audio.js',
-  '/js/fileManager.js',
-  '/js/notebook.js',
-  '/js/app.js'
-];
+const CACHE_NAME = 'folio-studio-pwa-v9';
+const SHELL_ASSETS = ['/', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Always hit network for Cloudflare Worker API requests
   if (url.hostname.includes('workers.dev') || url.pathname.startsWith('/api/')) {
     return;
   }

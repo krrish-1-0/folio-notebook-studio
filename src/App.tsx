@@ -1,11 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
+  Bookmark,
   BookOpen,
   ChevronLeft,
   ChevronRight,
   Circle,
   Cloud,
+  Columns2,
   Eraser,
   ExternalLink,
   Folder,
@@ -13,7 +15,10 @@ import {
   Highlighter,
   Home,
   ImageDown,
+  List,
+  Maximize2,
   Menu,
+  Minimize2,
   Minus,
   PenTool,
   Plus,
@@ -26,35 +31,138 @@ import {
   Trash2,
   Type,
   Undo2,
+  Volume2,
+  VolumeX,
   X
 } from 'lucide-react';
-import { DrawingCanvas } from './components/DrawingCanvas';
-import { useFolioStore } from './store/useFolioStore';
-import { DrawTool, PaperStyle, PaperTint, Stroke } from './types';
+import { BookPage } from './components/BookPage';
+import { createBlankPage, useFolioStore } from './store/useFolioStore';
+import {
+  BindingStyle,
+  COVER_SWATCHES,
+  DrawTool,
+  NOTEBOOK_FONTS,
+  PAPER_STYLES,
+  PAPER_TINTS,
+  PaperStyle,
+  PaperTint,
+  Stroke
+} from './types';
+import { playPageFlipSound } from './utils/audio';
 import { autoArrangeText } from './utils/autoArrange';
-
-const URL_REGEX =
-  /((?:https?:\/\/|www\.)[^\s<>)"']+|(?<![@\w])(?:[a-z0-9-]+\.)+(?:com|in|org|net|io|app|dev|co|ai|me|xyz|gov|edu|info|gg|tv)(?:\/[^\s<>)"']*)?)/gi;
-const URL_TEST =
-  /^(?:https?:\/\/|www\.)[^\s<>)"']+$|^(?:[a-z0-9-]+\.)+(?:com|in|org|net|io|app|dev|co|ai|me|xyz|gov|edu|info|gg|tv)(?:\/[^\s<>)"']*)?$/i;
 
 export default function App() {
   const store = useFolioStore();
-  const { activeNotebook, activePage, state, openTabs, syncStatus, workspaceId } = store;
+  const { activeNotebook, state, openTabs, syncStatus, workspaceId } = store;
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [view, setView] = useState<'home' | 'editor'>('home');
+  const [view, setView] = useState<'home' | 'editor'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('notebook') ? 'editor' : 'home';
+  });
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [tool, setTool] = useState<DrawTool>('type');
   const [readMode, setReadMode] = useState(false);
-  const [inkColor, setInkColor] = useState('#18181b');
-  const [brushSize, setBrushSize] = useState(3);
-  const [redoStack, setRedoStack] = useState<Stroke[]>([]);
+  const [inkColor, setInkColor] = useState('#2b2520');
+  const [brushSize, setBrushSize] = useState(2.8);
+  const [activeSide, setActiveSide] = useState<'left' | 'right'>('left');
+  const [redoStacks, setRedoStacks] = useState<Record<number, Stroke[]>>({});
+  const [flipAnim, setFlipAnim] = useState<'next' | 'prev' | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const [pagesDrawerOpen, setPagesDrawerOpen] = useState(false);
+  const [indexFilter, setIndexFilter] = useState<'all' | 'bookmarked'>('all');
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [wsInput, setWsInput] = useState(workspaceId);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [winWidth, setWinWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
+  const [jumpInput, setJumpInput] = useState('1');
+
+  const leftCanvasRef = useRef<HTMLCanvasElement>(null);
+  const rightCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const onResize = () => setWinWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle('focus-mode', focusMode);
+  }, [focusMode]);
+
+  const isSpread = (state.spreadMode !== false) && winWidth >= 1024;
+  const soundEnabled = state.soundEnabled !== false;
+
+  // Normalize left index cleanly when spread mode is active
+  const leftIdx = isSpread && state.currentPageIndex % 2 !== 0
+    ? Math.max(0, state.currentPageIndex - 1)
+    : Math.min(state.currentPageIndex, Math.max(0, activeNotebook.pages.length - 1));
+  const rightIdx = leftIdx + 1;
+  const focusedPageIdx = isSpread && activeSide === 'right' ? rightIdx : leftIdx;
+
+  const leftPage = activeNotebook.pages[leftIdx] || createBlankPage();
+  const rightPage = activeNotebook.pages[rightIdx] || createBlankPage();
+  const focusedPage = activeNotebook.pages[focusedPageIdx] || leftPage;
+
+  useEffect(() => {
+    setJumpInput(String(leftIdx + 1));
+  }, [leftIdx, activeNotebook.id]);
+
+  // Adapt default ink color when toggling between dark Midnight paper and light paper
+  const handlePaperTintChange = (tint: PaperTint) => {
+    store.updateNotebookMeta({ paperTint: tint });
+    if (tint === 'midnight' && (inkColor === '#2b2520' || inkColor === '#18181b')) {
+      setInkColor('#e9e4d8');
+    } else if (tint !== 'midnight' && inkColor === '#e9e4d8') {
+      setInkColor('#2b2520');
+    }
+  };
+
+  const triggerFlip = (dir: 'next' | 'prev', targetIdx: number) => {
+    playPageFlipSound(soundEnabled);
+    setFlipAnim(dir);
+    window.setTimeout(() => {
+      if (isSpread) {
+        const evenTarget = targetIdx % 2 !== 0 ? Math.max(0, targetIdx - 1) : Math.max(0, targetIdx);
+        store.ensureSpreadPages(evenTarget);
+        store.setPageIndex(evenTarget);
+      } else {
+        store.setPageIndex(Math.max(0, targetIdx));
+      }
+    }, 110);
+    window.setTimeout(() => setFlipAnim(null), 540);
+  };
+
+  const goPrevPage = () => {
+    if (leftIdx <= 0) return;
+    triggerFlip('prev', isSpread ? leftIdx - 2 : leftIdx - 1);
+  };
+
+  const goNextPage = () => {
+    const step = isSpread ? 2 : 1;
+    triggerFlip('next', leftIdx + step);
+  };
+
+  // Keyboard shortcuts: Alt+Left / Alt+Right page turn
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (view !== 'editor') return;
+      if (e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNextPage();
+      } else if (e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrevPage();
+      } else if (e.key === 'Escape') {
+        setPagesDrawerOpen(false);
+        setSettingsModalOpen(false);
+        setCloudModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const filteredNotebooks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -68,32 +176,15 @@ export default function App() {
     });
   }, [search, selectedFolderId, state.notebooks]);
 
-  const detectedLinks = useMemo(() => {
-    const text = `${activePage.title || ''}\n${activePage.content || ''}`;
-    const matches = text.match(URL_REGEX) || [];
-    const seen = new Set<string>();
-    return matches
-      .map((raw) => raw.replace(/[.,;:!?]+$/, ''))
-      .filter((u) => {
-        const key = u.toLowerCase();
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .map((u) => ({
-        label: u.replace(/^https?:\/\//i, ''),
-        href: /^https?:\/\//i.test(u) ? u : `https://${u}`
-      }));
-  }, [activePage.title, activePage.content]);
-
   const totalPages = useMemo(
     () => state.notebooks.reduce((sum, n) => sum + n.pages.length, 0),
     [state.notebooks]
   );
-  const wordCount = useMemo(() => {
-    const t = (activePage.content || '').trim();
-    return t ? t.split(/\s+/).length : 0;
-  }, [activePage.content]);
+
+  const totalBookmarks = useMemo(
+    () => activeNotebook.pages.filter((p) => p.bookmarked).length,
+    [activeNotebook.pages]
+  );
 
   const openInNewBrowserTab = (nbId: string) => {
     const url = new URL(window.location.href);
@@ -103,40 +194,55 @@ export default function App() {
   };
 
   const handleUndo = () => {
-    if (!activePage.strokes.length) return;
-    const next = [...activePage.strokes];
+    const cur = focusedPage.strokes || [];
+    if (!cur.length) return;
+    const next = [...cur];
     const popped = next.pop()!;
-    setRedoStack((r) => [...r, popped]);
-    store.setStrokes(next);
+    setRedoStacks((prev) => ({ ...prev, [focusedPageIdx]: [...(prev[focusedPageIdx] || []), popped] }));
+    store.updatePageByIndex(focusedPageIdx, { strokes: next });
   };
 
   const handleRedo = () => {
-    if (!redoStack.length) return;
-    const nextRedo = [...redoStack];
+    const stack = redoStacks[focusedPageIdx] || [];
+    if (!stack.length) return;
+    const nextRedo = [...stack];
     const popped = nextRedo.pop()!;
-    setRedoStack(nextRedo);
-    store.setStrokes([...activePage.strokes, popped]);
+    setRedoStacks((prev) => ({ ...prev, [focusedPageIdx]: nextRedo }));
+    store.updatePageByIndex(focusedPageIdx, { strokes: [...(focusedPage.strokes || []), popped] });
+  };
+
+  const handleClearDrawings = () => {
+    setRedoStacks((prev) => ({ ...prev, [focusedPageIdx]: [] }));
+    store.updatePageByIndex(focusedPageIdx, { strokes: [] });
   };
 
   const exportPng = () => {
-    const c = canvasRef.current;
+    const c = (isSpread && activeSide === 'right' ? rightCanvasRef : leftCanvasRef).current;
     if (!c) return;
     const out = document.createElement('canvas');
     out.width = c.width;
     out.height = c.height;
     const ctx = out.getContext('2d');
     if (!ctx) return;
-    ctx.fillStyle = activeNotebook.paperTint === 'midnight' ? '#18181b' : '#fafaf9';
+    const tintColors: Record<PaperTint, string> = {
+      cream: '#f4edd9',
+      sage: '#e7efe4',
+      sepia: '#ecdfc6',
+      blush: '#f3e8e5',
+      sky: '#e6eef4',
+      midnight: '#1c1f26'
+    };
+    ctx.fillStyle = tintColors[activeNotebook.paperTint] || '#f4edd9';
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(c, 0, 0);
     const a = document.createElement('a');
     a.href = out.toDataURL('image/png');
-    a.download = `${activeNotebook.name.replace(/\s+/g, '-')}-p${state.currentPageIndex + 1}.png`;
+    a.download = `${activeNotebook.name.replace(/\s+/g, '-')}-p${focusedPageIdx + 1}.png`;
     a.click();
   };
 
   const handleCreateNotebook = () => {
-    const name = prompt('Notebook name:', 'Untitled Note');
+    const name = prompt('Notebook name:', 'Untitled Notebook');
     if (name) {
       store.createNotebook(name, selectedFolderId);
       setView('editor');
@@ -167,8 +273,14 @@ export default function App() {
     { id: 'arrow', label: 'Arrow', icon: <ArrowUpRight className="w-3.5 h-3.5" /> }
   ];
 
+  const isAtEnd = isSpread ? leftIdx + 2 >= activeNotebook.pages.length : leftIdx + 1 >= activeNotebook.pages.length;
+
+  const indexedPages = activeNotebook.pages
+    .map((p, idx) => ({ p, idx }))
+    .filter(({ p }) => (indexFilter === 'bookmarked' ? !!p.bookmarked : true));
+
   return (
-    <div className="flex h-[100dvh] w-screen overflow-hidden bg-[#0d0d0f] text-zinc-100">
+    <div className="flex h-[100dvh] w-screen overflow-hidden text-zinc-100">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -177,9 +289,9 @@ export default function App() {
         />
       )}
 
-      {/* Minimal Sidebar */}
+      {/* Minimal Dark Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-[264px] shrink-0 bg-[#141417] border-r border-white/[0.07] flex flex-col transition-transform duration-200 ease-out ${
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-[264px] shrink-0 bg-[#141417]/95 border-r border-white/[0.07] flex flex-col transition-transform duration-200 ease-out ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -192,12 +304,14 @@ export default function App() {
             }}
             className="flex items-center gap-2.5 text-left"
           >
-            <div className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-900 flex items-center justify-center shadow-sm">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#c9a25e] to-[#9b7232] text-[#1a140f] flex items-center justify-center shadow-md">
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-semibold text-sm tracking-tight text-zinc-100">Folio Studio</div>
-              <div className="text-[10px] text-zinc-500">Cloud Notes & Canvas</div>
+              <div className="font-semibold text-sm tracking-tight text-zinc-100" style={{ fontFamily: "'Lora', Georgia, serif" }}>
+                Folio Studio
+              </div>
+              <div className="text-[10px] text-zinc-500">Hardcover Notes & Cloud Sync</div>
             </div>
           </button>
           <button
@@ -215,22 +329,22 @@ export default function App() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notes..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/25"
+              placeholder="Search notebooks & pages..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#c9a25e]/60"
             />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={handleCreateNotebook}
-              className="flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-900 hover:bg-white shadow-sm"
+              className="flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e] shadow-sm"
             >
-              <Plus className="w-3.5 h-3.5" /> New Note
+              <Plus className="w-3.5 h-3.5" /> New Book
             </button>
             <button
               onClick={handleCreateFolder}
               className="flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.1]"
             >
-              <FolderPlus className="w-3.5 h-3.5" /> Folder
+              <FolderPlus className="w-3.5 h-3.5 text-[#c9a25e]" /> Folder
             </button>
           </div>
         </div>
@@ -245,14 +359,14 @@ export default function App() {
             }}
             className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs ${
               view === 'home' && selectedFolderId === null
-                ? 'bg-white/[0.09] text-white font-medium'
+                ? 'bg-[#c9a25e]/20 text-[#f5db9f] font-medium'
                 : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
             }`}
           >
             <span className="flex items-center gap-2">
-              <Home className="w-3.5 h-3.5" /> Home
+              <Home className="w-3.5 h-3.5" /> Library Shelf
             </span>
-            <span className="text-[11px] text-zinc-500">{state.notebooks.length}</span>
+            <span className="text-[11px] opacity-65">{state.notebooks.length}</span>
           </button>
 
           <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 px-2.5 pt-4 pb-1">
@@ -270,19 +384,19 @@ export default function App() {
                   setSidebarOpen(false);
                 }}
                 className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer ${
-                  isSel ? 'bg-white/[0.09] text-white font-medium' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                  isSel ? 'bg-[#c9a25e]/20 text-[#f5db9f] font-medium' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
                 }`}
               >
                 <span className="flex items-center gap-2 truncate">
-                  <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                  <Folder className="w-3.5 h-3.5 shrink-0" style={{ color: folder.color }} />
                   <span className="truncate">{folder.name}</span>
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[11px] text-zinc-500">{count}</span>
+                  <span className="text-[11px] opacity-60">{count}</span>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (confirm(`Delete folder "${folder.name}"? (Notes will remain in Home)`)) {
+                      if (confirm(`Delete folder "${folder.name}"? (Notebooks stay on Library Shelf)`)) {
                         store.deleteFolder(folder.id);
                         if (isSel) setSelectedFolderId(null);
                       }
@@ -311,11 +425,14 @@ export default function App() {
                   setSidebarOpen(false);
                 }}
                 className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer ${
-                  active ? 'bg-white/[0.09] text-white font-medium' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                  active ? 'bg-white/[0.1] text-white font-medium' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: nb.coverColor }} />
+                  <span
+                    className="w-2.5 h-3.5 rounded-[2px] shrink-0 border border-white/20 shadow-sm"
+                    style={{ background: nb.coverColor }}
+                  />
                   <span className="truncate">{nb.name}</span>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -336,7 +453,7 @@ export default function App() {
                         if (confirm(`Delete "${nb.name}"?`)) store.deleteNotebook(nb.id);
                       }}
                       className="p-1 rounded opacity-0 group-hover:opacity-80 hover:text-rose-400"
-                      title="Delete"
+                      title="Delete notebook"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -359,14 +476,14 @@ export default function App() {
             <span className={`w-2 h-2 rounded-full ${statusBadge.dot}`} />
             {statusBadge.label}
           </span>
-          <Cloud className="w-3.5 h-3.5 text-zinc-400" />
+          <Cloud className="w-3.5 h-3.5 text-[#c9a25e]" />
         </button>
       </aside>
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 h-full">
         {/* Clean Multi-Tab Top Bar */}
-        <header className="shrink-0 flex items-center gap-1 px-2.5 h-11 bg-[#111114] border-b border-white/[0.07] overflow-x-auto">
+        <header className="shrink-0 flex items-center gap-1 px-2.5 h-11 bg-[#111114]/95 border-b border-white/[0.07] overflow-x-auto">
           <button
             className="lg:hidden p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-300 shrink-0"
             onClick={() => setSidebarOpen(true)}
@@ -378,7 +495,9 @@ export default function App() {
           <button
             onClick={() => setView('home')}
             className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs ${
-              view === 'home' ? 'bg-white/[0.1] text-white font-medium' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+              view === 'home'
+                ? 'bg-[#c9a25e]/20 text-[#f5db9f] font-medium'
+                : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
             }`}
           >
             <Home className="w-3.5 h-3.5" />
@@ -398,18 +517,18 @@ export default function App() {
                   store.openNotebook(nb.id);
                   setView('editor');
                 }}
-                className={`group shrink-0 flex items-center gap-1.5 pl-2.5 pr-1 py-1.5 rounded-lg text-xs cursor-pointer max-w-[180px] ${
+                className={`group shrink-0 flex items-center gap-1.5 pl-2.5 pr-1 py-1.5 rounded-lg text-xs cursor-pointer max-w-[185px] ${
                   active ? 'bg-white/[0.1] text-white font-medium' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
                 }`}
               >
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: nb.coverColor }} />
+                <span className="w-2 h-2.5 rounded-[2px] shrink-0 border border-white/25" style={{ background: nb.coverColor }} />
                 <span className="truncate">{nb.name}</span>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     openInNewBrowserTab(nb.id);
                   }}
-                  className="p-0.5 rounded opacity-0 group-hover:opacity-80 hover:bg-white/10"
+                  className="p-0.5 rounded opacity-60 hover:opacity-100 hover:bg-white/10"
                   title="Open in new tab"
                 >
                   <ExternalLink className="w-3 h-3" />
@@ -429,35 +548,56 @@ export default function App() {
               </div>
             );
           })}
+
+          <div className="ml-auto flex items-center gap-1 pl-2 shrink-0">
+            <button
+              onClick={store.toggleSound}
+              className="p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-400 hover:text-zinc-100"
+              title={`Page flip sound: ${soundEnabled ? 'On' : 'Muted'}`}
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              onClick={() => setFocusMode((v) => !v)}
+              className="hidden sm:inline-flex p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-400 hover:text-zinc-100"
+              title="Toggle Zen Focus Mode"
+            >
+              {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </header>
 
-        {/* HOME DASHBOARD VIEW */}
+        {/* HOME DASHBOARD: REAL MINI HARDCOVER BOOKSHELF */}
         {view === 'home' ? (
-          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">
+          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 animate-folio-in">
             <div className="max-w-5xl mx-auto space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                  <h1
+                    className="text-2xl sm:text-3xl font-semibold tracking-tight text-white"
+                    style={{ fontFamily: "'Lora', Georgia, serif" }}
+                  >
                     {selectedFolderId
                       ? state.folders.find((f) => f.id === selectedFolderId)?.name || 'Folder'
-                      : 'All Notebooks'}
+                      : 'Your Bookshelf'}
                   </h1>
                   <p className="text-xs text-zinc-400 mt-1">
-                    {state.notebooks.length} notebooks · {totalPages} pages · {statusBadge.label}
+                    {state.notebooks.length} notebook{state.notebooks.length === 1 ? '' : 's'} · {totalPages} pages ·{' '}
+                    {statusBadge.label}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleCreateNotebook}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-100 text-zinc-900 hover:bg-white shadow-sm"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e] shadow-md"
                   >
                     <Plus className="w-4 h-4" /> New Notebook
                   </button>
                   <button
                     onClick={handleCreateFolder}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 border border-white/[0.07]"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 border border-white/[0.08]"
                   >
-                    <FolderPlus className="w-4 h-4" /> Folder
+                    <FolderPlus className="w-4 h-4 text-[#c9a25e]" /> Folder
                   </button>
                 </div>
               </div>
@@ -468,7 +608,7 @@ export default function App() {
                   onClick={() => setSelectedFolderId(null)}
                   className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${
                     selectedFolderId === null
-                      ? 'bg-zinc-100 text-zinc-900 border-zinc-100'
+                      ? 'bg-[#c9a25e] text-[#1a140f] border-[#c9a25e]'
                       : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-100'
                   }`}
                 >
@@ -483,7 +623,7 @@ export default function App() {
                       onClick={() => setSelectedFolderId(folder.id)}
                       className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border ${
                         active
-                          ? 'bg-zinc-100 text-zinc-900 border-zinc-100'
+                          ? 'bg-[#c9a25e] text-[#1a140f] border-[#c9a25e]'
                           : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-100'
                       }`}
                     >
@@ -493,10 +633,12 @@ export default function App() {
                 })}
               </div>
 
-              {/* Minimal Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* Mini Hardcover Book Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pr-2">
                 {filteredNotebooks.map((nb) => {
-                  const preview = (nb.pages[0]?.content || '').trim().slice(0, 90);
+                  const preview = (nb.pages[0]?.content || '').trim().slice(0, 72);
+                  const hasBookmark = nb.pages.some((p) => p.bookmarked);
+                  const styleName = PAPER_STYLES.find((s) => s.id === nb.paperStyle)?.name || 'Ruled';
                   return (
                     <div
                       key={nb.id}
@@ -504,22 +646,35 @@ export default function App() {
                         store.openNotebook(nb.id);
                         setView('editor');
                       }}
-                      className="group rounded-2xl bg-[#16161a] border border-white/[0.08] hover:border-white/20 hover:-translate-y-0.5 hover:shadow-xl p-4 cursor-pointer flex flex-col justify-between min-h-[148px] transition-all duration-200"
+                      className="book-card group cursor-pointer p-5 pl-7 flex flex-col justify-between min-h-[195px]"
+                      style={{ '--card-cover': nb.coverColor } as React.CSSProperties}
                     >
+                      {/* Ribbon peek on bookmarked notebooks */}
+                      {hasBookmark && (
+                        <div
+                          className="absolute top-0 right-5 w-4 h-7 pointer-events-none"
+                          style={{
+                            clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%)',
+                            background: 'linear-gradient(180deg, #d14d3d, #a93224)',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.35)'
+                          }}
+                          title="Contains bookmarked pages"
+                        />
+                      )}
+
                       <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: nb.coverColor }} />
-                            <h3 className="font-semibold text-sm text-zinc-100 truncate">{nb.name}</h3>
-                          </div>
+                        <div className="flex items-start justify-between gap-2 pr-4">
+                          <span className="text-[10px] uppercase tracking-widest text-[#f5ebd8]/70 font-medium">
+                            {nb.binding === 'spiral' ? 'Spiral Bound' : 'Stitched Hardcover'}
+                          </span>
                           <div className="flex items-center gap-0.5 shrink-0">
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openInNewBrowserTab(nb.id);
                               }}
-                              className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-white/10"
-                              title="Open in new tab"
+                              className="p-1.5 rounded-lg bg-black/20 hover:bg-black/40 text-[#f5ebd8]"
+                              title="Open in new browser tab"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </button>
@@ -529,21 +684,29 @@ export default function App() {
                                   e.stopPropagation();
                                   if (confirm(`Delete "${nb.name}"?`)) store.deleteNotebook(nb.id);
                                 }}
-                                className="p-1.5 rounded-lg opacity-0 group-hover:opacity-80 hover:text-rose-400"
-                                title="Delete"
+                                className="p-1.5 rounded-lg bg-black/20 hover:bg-rose-600/80 text-[#f5ebd8] opacity-75 hover:opacity-100"
+                                title="Delete notebook"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                           </div>
                         </div>
-                        <p className="text-xs text-zinc-400 mt-2.5 line-clamp-2 leading-relaxed">
-                          {preview || 'Empty notebook — tap to write or draw.'}
+
+                        <h3
+                          className="mt-3 font-semibold text-lg leading-snug text-[#fdf8ee] drop-shadow-sm line-clamp-2"
+                          style={{ fontFamily: "'Lora', Georgia, serif" }}
+                        >
+                          {nb.name}
+                        </h3>
+                        <p className="text-xs text-[#f5ebd8]/70 mt-2 line-clamp-2 leading-relaxed">
+                          {preview || 'Open this hardcover notebook to write or sketch.'}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-zinc-500 mt-4 pt-3 border-t border-white/[0.06]">
+
+                      <div className="flex items-center justify-between text-[11px] text-[#f5ebd8]/80 mt-4 pt-2.5 border-t border-white/15">
                         <span>{nb.pages.length} page{nb.pages.length === 1 ? '' : 's'}</span>
-                        <span className="capitalize">{nb.paperStyle} · {nb.paperTint}</span>
+                        <span>{styleName} · {nb.paperTint}</span>
                       </div>
                     </div>
                   );
@@ -552,22 +715,22 @@ export default function App() {
             </div>
           </div>
         ) : (
-          /* EDITOR VIEW */
-          <>
-            {/* Minimal Floating-Style Toolbar */}
-            <div className="shrink-0 flex items-center gap-1.5 px-3 py-2 bg-[#111114] border-b border-white/[0.07] overflow-x-auto">
+          /* EDITOR VIEW: REAL PHYSICAL HARDCOVER BOOK STAGE */
+          <div className="flex-1 flex flex-col min-h-0 animate-folio-in">
+            {/* Compact Studio Toolbar */}
+            <div className="no-print shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-[#111114]/95 border-b border-white/[0.07] overflow-x-auto">
               <div className="flex items-center gap-0.5 bg-white/[0.04] p-0.5 rounded-xl border border-white/[0.07] shrink-0">
                 {tools.map((t) => (
                   <button
                     key={t.id}
                     onClick={() => setTool(t.id)}
                     className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs ${
-                      tool === t.id ? 'bg-zinc-100 text-zinc-900 font-semibold shadow-sm' : 'text-zinc-400 hover:text-zinc-100'
+                      tool === t.id ? 'bg-[#c9a25e] text-[#1a140f] font-semibold shadow-sm' : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                     title={t.label}
                   >
                     {t.icon}
-                    <span className="hidden md:inline">{t.label}</span>
+                    <span className="hidden xl:inline">{t.label}</span>
                   </button>
                 ))}
               </div>
@@ -579,7 +742,7 @@ export default function App() {
                   max={14}
                   value={brushSize}
                   onChange={(e) => setBrushSize(Number(e.target.value))}
-                  className="w-14 accent-zinc-200 cursor-pointer"
+                  className="w-12 sm:w-14 accent-[#c9a25e] cursor-pointer"
                   title="Brush size"
                 />
                 <input
@@ -587,28 +750,28 @@ export default function App() {
                   value={inkColor}
                   onChange={(e) => setInkColor(e.target.value)}
                   className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
-                  title="Color"
+                  title="Pen color"
                 />
-                <button onClick={handleUndo} className="p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-300" title="Undo">
+                <button onClick={handleUndo} className="p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-300" title="Undo stroke">
                   <Undo2 className="w-3.5 h-3.5" />
                 </button>
-                <button onClick={handleRedo} className="p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-300" title="Redo">
+                <button onClick={handleRedo} className="p-1.5 rounded-lg hover:bg-white/[0.07] text-zinc-300" title="Redo stroke">
                   <Redo2 className="w-3.5 h-3.5" />
                 </button>
-                <button onClick={() => store.setStrokes([])} className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400" title="Clear drawings">
+                <button onClick={handleClearDrawings} className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400" title="Clear drawings on active page">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
-                <button onClick={exportPng} className="p-1.5 rounded-lg hover:bg-white/[0.07] text-emerald-400" title="Save PNG">
+                <button onClick={exportPng} className="p-1.5 rounded-lg hover:bg-white/[0.07] text-emerald-400" title="Download page drawing as PNG">
                   <ImageDown className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               <button
                 onClick={() => {
-                  const { text } = autoArrangeText(activePage.content);
-                  store.updateCurrentPage({ content: text });
+                  const { text } = autoArrangeText(focusedPage.content);
+                  store.updatePageByIndex(focusedPageIdx, { content: text });
                 }}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-100 text-xs shrink-0"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#c9a25e]/15 hover:bg-[#c9a25e]/25 text-[#f5db9f] text-xs shrink-0"
                 title="Auto-arrange tables & lists"
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -620,33 +783,70 @@ export default function App() {
                 className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs shrink-0 ${
                   readMode ? 'bg-blue-500 text-white font-medium' : 'bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200'
                 }`}
-                title="Toggle clickable links"
+                title="Toggle clickable links inline"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{readMode ? 'Edit' : 'Links'}</span>
               </button>
 
               <select
+                value={activeNotebook.font}
+                onChange={(e) => store.updateNotebookMeta({ font: e.target.value })}
+                className="hidden md:block text-xs rounded-lg px-2 py-1.5 bg-white/[0.06] border border-white/[0.08] text-zinc-200 shrink-0"
+                title="Notebook font"
+              >
+                {NOTEBOOK_FONTS.map((f) => (
+                  <option key={f.value} value={f.value} className="bg-zinc-900">
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 value={activeNotebook.paperStyle}
                 onChange={(e) => store.updateNotebookMeta({ paperStyle: e.target.value as PaperStyle })}
                 className="text-xs rounded-lg px-2 py-1.5 bg-white/[0.06] border border-white/[0.08] text-zinc-200 shrink-0"
+                title="Paper ruling"
               >
-                <option value="ruled" className="bg-zinc-900">Ruled</option>
-                <option value="dots" className="bg-zinc-900">Dots</option>
-                <option value="grid" className="bg-zinc-900">Grid</option>
-                <option value="blank" className="bg-zinc-900">Blank</option>
+                {PAPER_STYLES.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-zinc-900">
+                    {s.name}
+                  </option>
+                ))}
               </select>
 
               <select
                 value={activeNotebook.paperTint}
-                onChange={(e) => store.updateNotebookMeta({ paperTint: e.target.value as PaperTint })}
+                onChange={(e) => handlePaperTintChange(e.target.value as PaperTint)}
                 className="text-xs rounded-lg px-2 py-1.5 bg-white/[0.06] border border-white/[0.08] text-zinc-200 shrink-0"
+                title="Paper tint"
               >
-                <option value="cream" className="bg-zinc-900">Light</option>
-                <option value="sage" className="bg-zinc-900">Sage</option>
-                <option value="sepia" className="bg-zinc-900">Warm</option>
-                <option value="midnight" className="bg-zinc-900">Dark</option>
+                {PAPER_TINTS.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-zinc-900">
+                    {t.name}
+                  </option>
+                ))}
               </select>
+
+              <button
+                onClick={store.toggleSpreadMode}
+                className={`hidden lg:flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs shrink-0 ${
+                  isSpread ? 'bg-white/[0.12] text-white' : 'bg-white/[0.05] text-zinc-400 hover:text-zinc-100'
+                }`}
+                title="Toggle 2-Page Spread / Single Page"
+              >
+                <Columns2 className="w-3.5 h-3.5" />
+                <span>{isSpread ? 'Spread' : 'Single'}</span>
+              </button>
+
+              <button
+                onClick={() => setPagesDrawerOpen(true)}
+                className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 text-xs shrink-0"
+                title="Pages & Bookmarks"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Pages</span>
+              </button>
 
               <button
                 onClick={() => window.print()}
@@ -658,177 +858,276 @@ export default function App() {
 
               <button
                 onClick={() => setSettingsModalOpen(true)}
-                className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 shrink-0"
-                title="Notebook settings (Rename, Cover Color, Folder)"
+                className="p-1.5 rounded-lg bg-[#c9a25e]/20 hover:bg-[#c9a25e]/30 text-[#f5db9f] shrink-0"
+                title="Book Settings (Rename, Cover Color, Binding, Font, Folder)"
               >
                 <Settings className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Minimal Book Sheet with Real Cover Border & Spine */}
-            <div className="flex-1 min-h-0 p-2 sm:p-5 flex justify-center overflow-hidden">
+            {/* PHYSICAL HARDCOVER BOOK STAGE */}
+            <div className={`book-stage paper-${activeNotebook.paperTint}`}>
               <div
-                className={`relative w-full max-w-4xl flex-1 min-h-0 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col border-[5px] paper-${activeNotebook.paperTint}`}
-                style={{
-                  borderColor: activeNotebook.coverColor,
-                  boxShadow: '0 24px 60px rgba(0,0,0,0.55), inset 14px 0 24px -18px rgba(0,0,0,0.45)'
-                }}
+                className={`book-cover ${isSpread ? '' : 'single-mode'}`}
+                data-paper-style={activeNotebook.paperStyle}
+                style={
+                  {
+                    '--cover-color': activeNotebook.coverColor,
+                    '--page-font': activeNotebook.font || "'Lora', Georgia, serif"
+                  } as React.CSSProperties
+                }
               >
-                {/* Page Header */}
-                <div className="paper-surface flex items-center justify-between gap-2 px-5 py-3 border-b border-black/[0.07] z-10">
-                  <input
-                    value={activePage.title}
-                    onChange={(e) => store.updateCurrentPage({ title: e.target.value })}
-                    placeholder="Untitled Page"
-                    className="flex-1 bg-transparent font-semibold text-lg sm:text-xl tracking-tight focus:outline-none min-w-0"
+                <div className="pages-shell">
+                  {/* Left / Solo Page */}
+                  <BookPage
+                    sideClass={isSpread ? 'left-page' : 'solo-page'}
+                    notebook={activeNotebook}
+                    page={leftPage}
+                    pageIndex={leftIdx}
+                    tool={tool}
+                    readMode={readMode}
+                    inkColor={inkColor}
+                    brushSize={brushSize}
+                    canvasRef={leftCanvasRef}
+                    onFocusPage={() => setActiveSide('left')}
+                    onUpdatePage={(patch) => store.updatePageByIndex(leftIdx, patch)}
+                    onToggleBookmark={() => store.toggleBookmark(leftIdx)}
+                    onStrokesChange={(strokes) => {
+                      setRedoStacks((prev) => ({ ...prev, [leftIdx]: [] }));
+                      store.updatePageByIndex(leftIdx, { strokes });
+                    }}
                   />
-                  <span className="text-[11px] opacity-55 shrink-0">{activePage.date}</span>
-                </div>
 
-                {/* Write / Links / Draw Canvas */}
-                <div className={`relative flex-1 min-h-0 paper-surface paper-${activeNotebook.paperStyle}`}>
-                  {readMode ? (
-                    <div className="absolute inset-0 w-full h-full overflow-y-auto p-5 sm:p-6 font-mono text-[13.5px] sm:text-sm leading-[28px] whitespace-pre-wrap break-words z-10">
-                      {(activePage.content || 'Nothing written yet. Tap Edit to start writing.').split(URL_REGEX).map((part, i) => {
-                        if (!URL_TEST.test(part)) return <React.Fragment key={i}>{part}</React.Fragment>;
-                        const clean = part.replace(/[.,;:!?]+$/, '');
-                        const trail = part.slice(clean.length);
-                        const href = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
-                        return (
-                          <React.Fragment key={i}>
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-500 underline decoration-blue-500/60 hover:opacity-80 font-medium"
-                            >
-                              {clean}
-                            </a>
-                            {trail}
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <textarea
-                      value={activePage.content}
-                      onChange={(e) => store.updateCurrentPage({ content: e.target.value })}
-                      onPaste={(e) => {
-                        const pasted = e.clipboardData.getData('text/plain');
-                        if (!pasted) return;
-                        const result = autoArrangeText(pasted);
-                        if (result.kind === 'table' || result.kind === 'list') {
-                          e.preventDefault();
-                          const el = e.currentTarget;
-                          const start = el.selectionStart;
-                          const end = el.selectionEnd;
-                          const before = activePage.content.slice(0, start);
-                          const after = activePage.content.slice(end);
-                          const next = `${before}${before && !before.endsWith('\n') ? '\n' : ''}${result.text}${after && !after.startsWith('\n') ? '\n' : ''}${after}`;
-                          store.updateCurrentPage({ content: next });
-                        }
+                  {/* Center or Left Spine Binding */}
+                  <div className={`spine-gutter ${activeNotebook.binding === 'spiral' ? '' : 'spine-stitched'}`}>
+                    {activeNotebook.binding === 'spiral' &&
+                      Array.from({ length: 14 }).map((_, i) => <div key={i} className="spiral-ring" />)}
+                  </div>
+
+                  {/* Right Page (Desktop 2-Page Spread) */}
+                  {isSpread && (
+                    <BookPage
+                      sideClass="right-page"
+                      notebook={activeNotebook}
+                      page={rightPage}
+                      pageIndex={rightIdx}
+                      tool={tool}
+                      readMode={readMode}
+                      inkColor={inkColor}
+                      brushSize={brushSize}
+                      canvasRef={rightCanvasRef}
+                      onFocusPage={() => setActiveSide('right')}
+                      onUpdatePage={(patch) => store.updatePageByIndex(rightIdx, patch)}
+                      onToggleBookmark={() => store.toggleBookmark(rightIdx)}
+                      onStrokesChange={(strokes) => {
+                        setRedoStacks((prev) => ({ ...prev, [rightIdx]: [] }));
+                        store.updatePageByIndex(rightIdx, { strokes });
                       }}
-                      placeholder="Start writing, paste tables/lists to auto-arrange, or pick a drawing tool above..."
-                      className={`absolute inset-0 w-full h-full bg-transparent resize-none p-5 sm:p-6 font-mono text-[13.5px] sm:text-sm leading-[28px] focus:outline-none z-10 ${
-                        tool !== 'type' ? 'pointer-events-none select-none' : ''
-                      }`}
                     />
                   )}
-                  <DrawingCanvas
-                    strokes={activePage.strokes || []}
-                    tool={tool}
-                    color={inkColor}
-                    brushSize={brushSize}
-                    onChange={(next) => {
-                      setRedoStack([]);
-                      store.setStrokes(next);
-                    }}
-                    canvasRef={canvasRef}
-                  />
-                </div>
 
-                {/* Quick Clickable Links Bar */}
-                {detectedLinks.length > 0 && (
-                  <div className="paper-surface flex items-center gap-1.5 px-4 py-1.5 border-t border-black/[0.07] overflow-x-auto z-10">
-                    <span className="text-[10px] uppercase tracking-wider opacity-50 shrink-0">Links</span>
-                    {detectedLinks.map((lnk) => (
-                      <a
-                        key={lnk.href}
-                        href={lnk.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/15 text-blue-600 hover:bg-blue-500/25 max-w-[220px]"
-                      >
-                        <span className="truncate">{lnk.label}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                    ))}
+                  {/* 3D Page Flip Sheet Overlay */}
+                  <div className={`flip-overlay ${flipAnim === 'next' ? 'flip-next' : flipAnim === 'prev' ? 'flip-prev' : ''}`}>
+                    <div className="flip-sheet" />
                   </div>
-                )}
-
-                {/* Minimal Page Footer */}
-                <div className="paper-surface flex items-center justify-between px-4 py-2 border-t border-black/[0.07] text-xs z-10">
-                  <button
-                    disabled={state.currentPageIndex <= 0}
-                    onClick={() => store.setPageIndex(state.currentPageIndex - 1)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/[0.06] hover:bg-black/[0.12] disabled:opacity-30"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" /> Prev
-                  </button>
-                  <span className="opacity-65 font-medium">
-                    Page {state.currentPageIndex + 1} / {activeNotebook.pages.length}
-                    <span className="hidden sm:inline"> · {wordCount} words</span>
-                  </span>
-                  <button
-                    onClick={() =>
-                      state.currentPageIndex + 1 < activeNotebook.pages.length
-                        ? store.setPageIndex(state.currentPageIndex + 1)
-                        : store.addPage()
-                    }
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/[0.06] hover:bg-black/[0.12]"
-                  >
-                    {state.currentPageIndex + 1 < activeNotebook.pages.length ? 'Next' : 'New Page'}
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
             </div>
-          </>
+
+            {/* Bottom Book Page-Turn Controls */}
+            <div className="no-print shrink-0 flex items-center justify-center gap-3 px-4 py-2 text-xs">
+              <button
+                disabled={leftIdx <= 0}
+                onClick={goPrevPage}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] disabled:opacity-30 text-zinc-200"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Prev</span>
+              </button>
+
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-zinc-300">
+                <input
+                  type="number"
+                  min={1}
+                  max={activeNotebook.pages.length}
+                  value={jumpInput}
+                  onChange={(e) => setJumpInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const n = Math.max(1, Math.min(activeNotebook.pages.length, parseInt(jumpInput, 10) || 1));
+                      triggerFlip(n - 1 >= leftIdx ? 'next' : 'prev', n - 1);
+                    }
+                  }}
+                  className="w-10 text-center bg-transparent focus:outline-none font-medium text-white"
+                />
+                <span className="text-zinc-500">of {activeNotebook.pages.length}</span>
+                {totalBookmarks > 0 && (
+                  <button
+                    onClick={() => {
+                      setIndexFilter('bookmarked');
+                      setPagesDrawerOpen(true);
+                    }}
+                    className="ml-1 inline-flex items-center gap-0.5 text-rose-400 hover:text-rose-300"
+                    title="View bookmarked pages"
+                  >
+                    <Bookmark className="w-3 h-3 fill-current" />
+                    <span>{totalBookmarks}</span>
+                  </button>
+                )}
+              </div>
+
+              <button
+                onClick={goNextPage}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#c9a25e]/20 hover:bg-[#c9a25e]/30 border border-[#c9a25e]/35 text-[#f5db9f] font-medium"
+              >
+                <span>{isAtEnd ? 'New Page' : 'Next'}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         )}
       </main>
 
+      {/* Pages & Bookmarks Drawer */}
+      {pagesDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex justify-end"
+          onClick={() => setPagesDrawerOpen(false)}
+        >
+          <div
+            className="w-full max-w-xs h-full bg-[#151519] border-l border-white/10 flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08]">
+              <h2 className="font-semibold text-sm text-white" style={{ fontFamily: "'Lora', Georgia, serif" }}>
+                Pages & Bookmarks
+              </h2>
+              <button onClick={() => setPagesDrawerOpen(false)} className="p-1 rounded-lg hover:bg-white/10 text-zinc-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 flex items-center gap-1.5 border-b border-white/[0.07]">
+              <button
+                onClick={() => setIndexFilter('all')}
+                className={`flex-1 py-1.5 rounded-lg text-xs ${
+                  indexFilter === 'all' ? 'bg-[#c9a25e] text-[#1a140f] font-semibold' : 'bg-white/[0.05] text-zinc-300'
+                }`}
+              >
+                All ({activeNotebook.pages.length})
+              </button>
+              <button
+                onClick={() => setIndexFilter('bookmarked')}
+                className={`flex-1 py-1.5 rounded-lg text-xs ${
+                  indexFilter === 'bookmarked' ? 'bg-rose-500 text-white font-semibold' : 'bg-white/[0.05] text-zinc-300'
+                }`}
+              >
+                Bookmarked ({totalBookmarks})
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+              {indexedPages.length === 0 ? (
+                <div className="text-xs text-center text-zinc-500 py-8">No pages match this filter.</div>
+              ) : (
+                indexedPages.map(({ p, idx }) => {
+                  const isCurrent = idx === leftIdx || (isSpread && idx === rightIdx);
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        triggerFlip(idx >= leftIdx ? 'next' : 'prev', idx);
+                        setPagesDrawerOpen(false);
+                      }}
+                      className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer border ${
+                        isCurrent
+                          ? 'bg-[#c9a25e]/15 border-[#c9a25e]/40 text-[#f5db9f]'
+                          : 'bg-white/[0.03] border-white/[0.06] text-zinc-300 hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium flex items-center gap-1.5 truncate">
+                          {p.bookmarked && <Bookmark className="w-3 h-3 text-rose-400 fill-current shrink-0" />}
+                          <span className="truncate">
+                            Page {idx + 1}
+                            {p.title ? ` — ${p.title}` : ''}
+                          </span>
+                        </div>
+                        <div className="text-[10px] opacity-55 truncate mt-0.5">{p.date}</div>
+                      </div>
+                      {activeNotebook.pages.length > 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm(`Delete Page ${idx + 1}?`)) store.deletePage(idx);
+                          }}
+                          className="p-1 rounded opacity-0 group-hover:opacity-80 hover:text-rose-400 shrink-0"
+                          title="Delete page"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="p-3 border-t border-white/[0.08]">
+              <button
+                onClick={() => {
+                  store.addPage(true);
+                  setPagesDrawerOpen(false);
+                }}
+                className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e]"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add New Page
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Notebook Settings Modal */}
       {settingsModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setSettingsModalOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl bg-[#18181b] border border-white/10 p-5 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSettingsModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#18181c] border border-white/10 p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-base text-white">Notebook Settings</h2>
+              <h2 className="font-semibold text-base text-white" style={{ fontFamily: "'Lora', Georgia, serif" }}>
+                Book Settings & Appearance
+              </h2>
               <button onClick={() => setSettingsModalOpen(false)} className="p-1 rounded-lg hover:bg-white/10 text-zinc-400">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Notebook Name</label>
+              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Notebook Title</label>
               <input
                 value={activeNotebook.name}
                 onChange={(e) => store.updateNotebookMeta({ name: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none focus:border-white/30"
+                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none focus:border-[#c9a25e]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1.5">Book Cover Color</label>
+              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1.5">Hardcover Color</label>
               <div className="flex items-center gap-2 flex-wrap">
-                {['#2f5241', '#2d3f63', '#944334', '#63324f', '#255259', '#4a3529', '#3f3f46', '#9c7129'].map((hex) => (
+                {COVER_SWATCHES.map((s) => (
                   <button
-                    key={hex}
-                    onClick={() => store.updateNotebookMeta({ coverColor: hex })}
+                    key={s.hex}
+                    onClick={() => store.updateNotebookMeta({ coverColor: s.hex })}
                     className={`w-7 h-7 rounded-full border-2 transition ${
-                      activeNotebook.coverColor === hex ? 'border-white scale-110' : 'border-transparent hover:scale-105'
+                      activeNotebook.coverColor === s.hex ? 'border-white scale-110' : 'border-transparent hover:scale-105'
                     }`}
-                    style={{ background: hex }}
-                    title={hex}
+                    style={{ background: s.hex }}
+                    title={s.name}
                   />
                 ))}
                 <input
@@ -842,25 +1141,60 @@ export default function App() {
             </div>
 
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Folder</label>
-              <select
-                value={activeNotebook.folderId || ''}
-                onChange={(e) => store.updateNotebookMeta({ folderId: e.target.value || null })}
-                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none"
-              >
-                <option value="" className="bg-zinc-900">No Folder (Home)</option>
-                {state.folders.map((f) => (
-                  <option key={f.id} value={f.id} className="bg-zinc-900">
-                    {f.name}
-                  </option>
+              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1.5">Binding Style</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['stitched', 'spiral'] as BindingStyle[]).map((b) => (
+                  <button
+                    key={b}
+                    onClick={() => store.updateNotebookMeta({ binding: b })}
+                    className={`py-2 px-3 rounded-xl text-xs border capitalize ${
+                      activeNotebook.binding === b
+                        ? 'bg-[#c9a25e]/20 border-[#c9a25e] text-[#f5db9f] font-semibold'
+                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-300 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {b === 'stitched' ? 'Stitched Spine' : 'Spiral Wire Rings'}
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Writing Font</label>
+                <select
+                  value={activeNotebook.font}
+                  onChange={(e) => store.updateNotebookMeta({ font: e.target.value })}
+                  className="w-full px-2.5 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none"
+                >
+                  {NOTEBOOK_FONTS.map((f) => (
+                    <option key={f.value} value={f.value} className="bg-zinc-900">
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Folder</label>
+                <select
+                  value={activeNotebook.folderId || ''}
+                  onChange={(e) => store.updateNotebookMeta({ folderId: e.target.value || null })}
+                  className="w-full px-2.5 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none"
+                >
+                  <option value="" className="bg-zinc-900">No Folder (Shelf)</option>
+                  {state.folders.map((f) => (
+                    <option key={f.id} value={f.id} className="bg-zinc-900">
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
               <button
                 onClick={() => setSettingsModalOpen(false)}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-900 hover:bg-white"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e]"
               >
                 Done
               </button>
@@ -871,8 +1205,14 @@ export default function App() {
 
       {/* Cloud Sync Modal */}
       {cloudModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setCloudModalOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl bg-[#18181b] border border-white/10 p-5 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setCloudModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#18181c] border border-white/10 p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-base text-white">Cloudflare D1 Sync</h2>
               <button onClick={() => setCloudModalOpen(false)} className="p-1 rounded-lg hover:bg-white/10 text-zinc-400">
@@ -880,14 +1220,15 @@ export default function App() {
               </button>
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Every notebook, page, and drawing auto-saves to your live <b className="text-zinc-200">Cloudflare D1</b> database. Use the same Workspace ID on any device to access everything anywhere.
+              Every notebook, page, bookmark, cover style, and vector drawing auto-saves to your live{' '}
+              <b className="text-zinc-200">Cloudflare D1</b> database. Use the same Workspace ID on any device to access everything anywhere.
             </p>
             <div>
               <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Workspace ID</label>
               <input
                 value={wsInput}
                 onChange={(e) => setWsInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none focus:border-white/30"
+                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none focus:border-[#c9a25e]"
               />
             </div>
             <div className="flex justify-end gap-2">
@@ -897,7 +1238,7 @@ export default function App() {
                   store.setWorkspaceId(id);
                   setCloudModalOpen(false);
                 }}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-900 hover:bg-white"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e]"
               >
                 Save & Sync
               </button>

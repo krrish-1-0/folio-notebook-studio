@@ -1,14 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CLOUD_WORKER_URL, FolioState, Notebook, Page, Stroke, SyncStatus } from '../types';
+import {
+  BindingStyle,
+  CLOUD_WORKER_URL,
+  FolioState,
+  Notebook,
+  Page,
+  PaperStyle,
+  PaperTint,
+  Stroke,
+  SyncStatus
+} from '../types';
 
 const STORAGE_KEY = 'folio_studio_v2_state';
 const WS_KEY = 'folio_studio_v2_ws';
+
+const VALID_TINTS: PaperTint[] = ['cream', 'sage', 'sepia', 'blush', 'sky', 'midnight'];
+const VALID_STYLES: PaperStyle[] = ['ruled', 'wide', 'dots', 'grid', 'blank'];
 
 const uid = () => 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 const today = () => new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
 export function createBlankPage(title = ''): Page {
-  return { id: uid(), title, date: today(), content: '', strokes: [] };
+  return { id: uid(), title, date: today(), bookmarked: false, content: '', strokes: [] };
 }
 
 function createDefaultState(): FolioState {
@@ -16,10 +29,13 @@ function createDefaultState(): FolioState {
   const f2 = uid();
   const nb1 = uid();
   const nb2 = uid();
+  const nb3 = uid();
   return {
     _updatedAt: Date.now(),
     activeNotebookId: nb1,
     currentPageIndex: 0,
+    spreadMode: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+    soundEnabled: true,
     folders: [
       { id: f1, parentId: null, name: 'Personal Journals', color: '#d4a857', updatedAt: Date.now() },
       { id: f2, parentId: null, name: 'Study & Sketch', color: '#5d9b79', updatedAt: Date.now() }
@@ -32,17 +48,28 @@ function createDefaultState(): FolioState {
         coverColor: '#2f5241',
         paperTint: 'cream',
         paperStyle: 'ruled',
+        binding: 'stitched',
+        font: "'Lora', Georgia, serif",
         updatedAt: Date.now(),
         pages: [
           {
             id: uid(),
-            title: 'Welcome to Folio Studio v2',
+            title: 'Welcome to Folio Studio',
             date: today(),
+            bookmarked: true,
             content:
-              'Built with React + TypeScript + Vite + Tailwind CSS.\n\n• Switch to Pen, Highlighter, Line, Rectangle, Circle, or Arrow to draw directly on this page.\n• Works smoothly on phones with full touch-action precision.\n• Open any notebook in a new tab using the ↗ button.\n• Everything auto-saves directly to your Cloudflare D1 database!',
+              'A real hardcover notebook with modern cloud power.\n\n• Write directly on lined, wide-ruled, dot-grid, graph, or blank paper.\n• Switch to Pen, Highlighter, Line, Box, Oval, or Arrow to sketch smoothly on phone or desktop.\n• Tap the crimson ribbon at the top-right to bookmark any page.\n• Open any notebook in a new tab using ↗, and paste tables/lists to auto-arrange.\n• Every change auto-saves directly to Cloudflare D1.',
             strokes: []
           },
-          createBlankPage('Quick Notes & Sketches')
+          {
+            id: uid(),
+            title: 'Goals & Notes',
+            date: today(),
+            bookmarked: false,
+            content:
+              '• Try toggling Spread / Single mode in the toolbar.\n• Open Notebook Settings (⚙) to switch between Stitched & Spiral binding, cover colors, and handwriting fonts.\n• Paste a URL like github.com/krrish-1-0 and tap Links to open it inline.',
+            strokes: []
+          }
         ]
       },
       {
@@ -52,8 +79,22 @@ function createDefaultState(): FolioState {
         coverColor: '#2d3f63',
         paperTint: 'sage',
         paperStyle: 'dots',
-        updatedAt: Date.now(),
-        pages: [createBlankPage('Diagram Canvas')]
+        binding: 'spiral',
+        font: "'Caveat', cursive",
+        updatedAt: Date.now() - 5000,
+        pages: [createBlankPage('Sketches & Diagrams'), createBlankPage()]
+      },
+      {
+        id: nb3,
+        folderId: f2,
+        name: 'Study Notes',
+        coverColor: '#63324f',
+        paperTint: 'midnight',
+        paperStyle: 'grid',
+        binding: 'spiral',
+        font: "'Inter', system-ui, sans-serif",
+        updatedAt: Date.now() - 10000,
+        pages: [createBlankPage('Chapter 01'), createBlankPage()]
       }
     ]
   };
@@ -66,26 +107,35 @@ function normalizeRemoteState(raw: any): FolioState | null {
     folderId: nb.folderId || null,
     name: nb.name || 'Untitled Notebook',
     coverColor: nb.coverColor || '#2f5241',
-    paperTint: ['cream', 'sage', 'sepia', 'midnight'].includes(nb.paperTint) ? nb.paperTint : 'cream',
-    paperStyle: ['ruled', 'dots', 'grid', 'blank'].includes(nb.paperStyle) ? nb.paperStyle : 'ruled',
+    paperTint: VALID_TINTS.includes(nb.paperTint) ? nb.paperTint : 'cream',
+    paperStyle: VALID_STYLES.includes(nb.paperStyle) ? nb.paperStyle : 'ruled',
+    binding: nb.binding === 'spiral' ? 'spiral' : 'stitched',
+    font: typeof nb.font === 'string' && nb.font.trim() ? nb.font : "'Lora', Georgia, serif",
     updatedAt: nb.updatedAt || Date.now(),
-    pages: Array.isArray(nb.pages) && nb.pages.length
-      ? nb.pages.map((p: any) => ({
-          id: p.id || uid(),
-          title: p.title || '',
-          date: p.date || today(),
-          content:
-            typeof p.content === 'string'
-              ? p.content
-              : Array.isArray(p.blocks)
-              ? p.blocks
-                  .map((b: any) => String(b.html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
-                  .filter(Boolean)
-                  .join('\n\n')
-              : '',
-          strokes: Array.isArray(p.strokes) ? p.strokes : []
-        }))
-      : [createBlankPage()]
+    pages:
+      Array.isArray(nb.pages) && nb.pages.length
+        ? nb.pages.map((p: any) => ({
+            id: p.id || uid(),
+            title: p.title || '',
+            date: p.date || today(),
+            bookmarked: !!p.bookmarked,
+            content:
+              typeof p.content === 'string'
+                ? p.content
+                : Array.isArray(p.blocks)
+                ? p.blocks
+                    .map((b: any) =>
+                      String(b.html || '')
+                        .replace(/<[^>]+>/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                    )
+                    .filter(Boolean)
+                    .join('\n\n')
+                : '',
+            strokes: Array.isArray(p.strokes) ? p.strokes : []
+          }))
+        : [createBlankPage()]
   }));
   const params = new URLSearchParams(window.location.search);
   const urlNb = params.get('notebook');
@@ -100,7 +150,14 @@ function normalizeRemoteState(raw: any): FolioState | null {
     folders: Array.isArray(raw.folders) ? raw.folders : [],
     notebooks,
     activeNotebookId,
-    currentPageIndex: Math.max(0, Number(raw.currentPageIndex) || 0)
+    currentPageIndex: Math.max(0, Number(raw.currentPageIndex) || 0),
+    spreadMode:
+      typeof raw.spreadMode === 'boolean'
+        ? raw.spreadMode
+        : typeof window !== 'undefined'
+        ? window.innerWidth >= 1024
+        : true,
+    soundEnabled: typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : true
   };
 }
 
@@ -133,22 +190,19 @@ export function useFolioStore() {
   const saveTimer = useRef<number | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
 
-  const pushToCloud = useCallback(
-    async (next: FolioState, ws: string) => {
-      try {
-        setSyncStatus('syncing');
-        const res = await fetch(`${CLOUD_WORKER_URL}/api/state?workspace=${encodeURIComponent(ws)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ workspace: ws, updatedAt: next._updatedAt, state: next })
-        });
-        setSyncStatus(res.ok ? 'synced' : 'error');
-      } catch {
-        setSyncStatus('local');
-      }
-    },
-    []
-  );
+  const pushToCloud = useCallback(async (next: FolioState, ws: string) => {
+    try {
+      setSyncStatus('syncing');
+      const res = await fetch(`${CLOUD_WORKER_URL}/api/state?workspace=${encodeURIComponent(ws)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspace: ws, updatedAt: next._updatedAt, state: next })
+      });
+      setSyncStatus(res.ok ? 'synced' : 'error');
+    } catch {
+      setSyncStatus('local');
+    }
+  }, []);
 
   const pullFromCloud = useCallback(async (ws: string) => {
     try {
@@ -159,7 +213,11 @@ export function useFolioStore() {
       const norm = normalizeRemoteState(data?.state);
       if (norm) {
         setState(norm);
-        setOpenTabs((prev) => Array.from(new Set([...prev.filter((id) => norm.notebooks.some((n) => n.id === id)), norm.activeNotebookId])));
+        setOpenTabs((prev) =>
+          Array.from(
+            new Set([...prev.filter((id) => norm.notebooks.some((n) => n.id === id)), norm.activeNotebookId])
+          )
+        );
         localStorage.setItem(STORAGE_KEY, JSON.stringify(norm));
       }
       setSyncStatus('synced');
@@ -203,9 +261,9 @@ export function useFolioStore() {
   );
 
   const openNotebook = useCallback(
-    (nbId: string) => {
+    (nbId: string, pageIdx = 0) => {
       setOpenTabs((prev) => (prev.includes(nbId) ? prev : [...prev.slice(-9), nbId]));
-      updateState((prev) => ({ ...prev, activeNotebookId: nbId, currentPageIndex: 0 }));
+      updateState((prev) => ({ ...prev, activeNotebookId: nbId, currentPageIndex: Math.max(0, pageIdx) }));
     },
     [updateState]
   );
@@ -225,7 +283,7 @@ export function useFolioStore() {
   );
 
   const createNotebook = useCallback(
-    (name: string, folderId: string | null = null) => {
+    (name: string, folderId: string | null = null, binding: BindingStyle = 'stitched') => {
       const nb: Notebook = {
         id: uid(),
         folderId,
@@ -233,8 +291,10 @@ export function useFolioStore() {
         coverColor: ['#2f5241', '#2d3f63', '#944334', '#63324f', '#255259'][Math.floor(Math.random() * 5)],
         paperTint: 'cream',
         paperStyle: 'ruled',
+        binding,
+        font: "'Lora', Georgia, serif",
         updatedAt: Date.now(),
-        pages: [createBlankPage('Page 1')]
+        pages: [createBlankPage('Page 1'), createBlankPage()]
       };
       setOpenTabs((prev) => [...prev.slice(-9), nb.id]);
       updateState((prev) => ({
@@ -284,15 +344,36 @@ export function useFolioStore() {
     [updateState]
   );
 
-  const updateCurrentPage = useCallback(
-    (patch: Partial<Page>) => {
+  const updatePageByIndex = useCallback(
+    (pageIdx: number, patch: Partial<Page>) => {
       updateState((prev) => ({
         ...prev,
         notebooks: prev.notebooks.map((nb) => {
           if (nb.id !== prev.activeNotebookId) return nb;
           const pages = [...nb.pages];
-          const idx = Math.min(prev.currentPageIndex, pages.length - 1);
-          pages[idx] = { ...pages[idx], ...patch };
+          while (pages.length <= pageIdx) pages.push(createBlankPage());
+          pages[pageIdx] = { ...pages[pageIdx], ...patch };
+          return { ...nb, pages, updatedAt: Date.now() };
+        })
+      }));
+    },
+    [updateState]
+  );
+
+  const updateCurrentPage = useCallback(
+    (patch: Partial<Page>) => updatePageByIndex(state.currentPageIndex, patch),
+    [state.currentPageIndex, updatePageByIndex]
+  );
+
+  const toggleBookmark = useCallback(
+    (pageIdx: number) => {
+      updateState((prev) => ({
+        ...prev,
+        notebooks: prev.notebooks.map((nb) => {
+          if (nb.id !== prev.activeNotebookId) return nb;
+          const pages = [...nb.pages];
+          while (pages.length <= pageIdx) pages.push(createBlankPage());
+          pages[pageIdx] = { ...pages[pageIdx], bookmarked: !pages[pageIdx].bookmarked };
           return { ...nb, pages, updatedAt: Date.now() };
         })
       }));
@@ -312,28 +393,92 @@ export function useFolioStore() {
     [updateState]
   );
 
-  const addPage = useCallback(() => {
-    updateState((prev) => ({
-      ...prev,
-      notebooks: prev.notebooks.map((nb) =>
-        nb.id === prev.activeNotebookId
-          ? { ...nb, pages: [...nb.pages, createBlankPage(`Page ${nb.pages.length + 1}`)], updatedAt: Date.now() }
-          : nb
-      ),
-      currentPageIndex:
-        (prev.notebooks.find((n) => n.id === prev.activeNotebookId)?.pages.length || 1)
-    }));
-  }, [updateState]);
+  const addPage = useCallback(
+    (jumpTo = true) => {
+      updateState((prev) => {
+        const nb = prev.notebooks.find((n) => n.id === prev.activeNotebookId);
+        if (!nb) return prev;
+        const newIdx = nb.pages.length;
+        return {
+          ...prev,
+          notebooks: prev.notebooks.map((n) =>
+            n.id === nb.id
+              ? { ...n, pages: [...n.pages, createBlankPage(`Page ${newIdx + 1}`)], updatedAt: Date.now() }
+              : n
+          ),
+          currentPageIndex: jumpTo ? newIdx : prev.currentPageIndex
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const deletePage = useCallback(
+    (pageIdx: number) => {
+      updateState((prev) => {
+        const nb = prev.notebooks.find((n) => n.id === prev.activeNotebookId);
+        if (!nb || nb.pages.length <= 1) return prev;
+        const pages = nb.pages.filter((_, i) => i !== pageIdx);
+        const nextIdx = Math.min(prev.currentPageIndex, pages.length - 1);
+        return {
+          ...prev,
+          notebooks: prev.notebooks.map((n) => (n.id === nb.id ? { ...n, pages, updatedAt: Date.now() } : n)),
+          currentPageIndex: nextIdx
+        };
+      });
+    },
+    [updateState]
+  );
 
   const setPageIndex = useCallback(
-    (idx: number) => updateState((prev) => ({ ...prev, currentPageIndex: Math.max(0, idx) })),
+    (idx: number) => {
+      updateState((prev) => {
+        const nb = prev.notebooks.find((n) => n.id === prev.activeNotebookId);
+        if (!nb) return prev;
+        const target = Math.max(0, idx);
+        const pages = [...nb.pages];
+        while (pages.length <= target) pages.push(createBlankPage());
+        return {
+          ...prev,
+          notebooks: prev.notebooks.map((n) => (n.id === nb.id ? { ...n, pages } : n)),
+          currentPageIndex: target
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const ensureSpreadPages = useCallback(
+    (leftIdx: number) => {
+      updateState((prev) => {
+        const nb = prev.notebooks.find((n) => n.id === prev.activeNotebookId);
+        if (!nb || nb.pages.length > leftIdx + 1) return prev;
+        const pages = [...nb.pages];
+        while (pages.length <= leftIdx + 1) pages.push(createBlankPage());
+        return {
+          ...prev,
+          notebooks: prev.notebooks.map((n) => (n.id === nb.id ? { ...n, pages } : n))
+        };
+      });
+    },
     [updateState]
   );
 
   const setStrokes = useCallback((strokes: Stroke[]) => updateCurrentPage({ strokes }), [updateCurrentPage]);
 
+  const toggleSpreadMode = useCallback(
+    () => updateState((prev) => ({ ...prev, spreadMode: !(prev.spreadMode !== false) })),
+    [updateState]
+  );
+
+  const toggleSound = useCallback(
+    () => updateState((prev) => ({ ...prev, soundEnabled: !(prev.soundEnabled !== false) })),
+    [updateState]
+  );
+
   const activeNotebook = state.notebooks.find((n) => n.id === state.activeNotebookId) || state.notebooks[0];
-  const activePage = activeNotebook?.pages[Math.min(state.currentPageIndex, activeNotebook.pages.length - 1)] || createBlankPage();
+  const activePage =
+    activeNotebook?.pages[Math.min(state.currentPageIndex, activeNotebook.pages.length - 1)] || createBlankPage();
 
   return {
     state,
@@ -351,9 +496,15 @@ export function useFolioStore() {
     createFolder,
     deleteFolder,
     updateCurrentPage,
+    updatePageByIndex,
+    toggleBookmark,
     updateNotebookMeta,
     addPage,
+    deletePage,
     setPageIndex,
-    setStrokes
+    ensureSpreadPages,
+    setStrokes,
+    toggleSpreadMode,
+    toggleSound
   };
 }
