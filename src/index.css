@@ -16,11 +16,11 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Paper Surface Styles — Clean Notion / Apple Notes Minimal */
-.paper-cream { --paper-bg: #fafaf9; --paper-ink: #18181b; --paper-line: rgba(24, 24, 27, 0.08); }
-.paper-sage { --paper-bg: #f2f7f4; --paper-ink: #14281d; --paper-line: rgba(20, 40, 29, 0.09); }
-.paper-sepia { --paper-bg: #f7f1e6; --paper-ink: #292017; --paper-line: rgba(41, 32, 23, 0.09); }
-.paper-midnight { --paper-bg: #18181b; --paper-ink: #e4e4e7; --paper-line: rgba(255, 255, 255, 0.07); }
+/* Paper Surface Styles — Dark Minimal with Crisp Book Lines */
+.paper-cream { --paper-bg: #faf6ed; --paper-ink: #1c1917; --paper-line: rgba(120, 96, 68, 0.22); }
+.paper-sage { --paper-bg: #edf4ef; --paper-ink: #16291e; --paper-line: rgba(58, 96, 72, 0.22); }
+.paper-sepia { --paper-bg: #f3e9d6; --paper-ink: #2b2117; --paper-line: rgba(112, 82, 48, 0.24); }
+.paper-midnight { --paper-bg: #17171b; --paper-ink: #ececf1; --paper-line: rgba(255, 255, 255, 0.14); }
 
 .paper-surface {
   background-color: var(--paper-bg);

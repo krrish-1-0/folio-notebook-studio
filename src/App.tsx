@@ -646,10 +646,14 @@ export default function App() {
               </select>
             </div>
 
-            {/* Minimal Paper Sheet */}
+            {/* Minimal Book Sheet with Real Cover Border & Spine */}
             <div className="flex-1 min-h-0 p-2 sm:p-5 flex justify-center overflow-hidden">
               <div
-                className={`relative w-full max-w-4xl flex-1 min-h-0 rounded-2xl shadow-2xl border border-white/[0.08] overflow-hidden flex flex-col paper-${activeNotebook.paperTint}`}
+                className={`relative w-full max-w-4xl flex-1 min-h-0 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col border-[5px] paper-${activeNotebook.paperTint}`}
+                style={{
+                  borderColor: activeNotebook.coverColor,
+                  boxShadow: '0 24px 60px rgba(0,0,0,0.55), inset 14px 0 24px -18px rgba(0,0,0,0.45)'
+                }}
               >
                 {/* Page Header */}
                 <div className="paper-surface flex items-center justify-between gap-2 px-5 py-3 border-b border-black/[0.07] z-10">
