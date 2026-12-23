@@ -6,8 +6,10 @@ window.Folio = window.Folio || {};
 
   let activeSide = 'left';
   let activeBlockEl = null;
-  let activeTool = 'type'; // 'type' | 'pen' | 'highlighter' | 'eraser'
+  let activeTool = 'type'; // 'type' | 'pen' | 'highlighter' | 'eraser' | 'line' | 'rect' | 'circle' | 'arrow'
   let activeInkColor = '#2b2520';
+  let activeBrushSize = 2.6;
+  let strokeRedoStack = { left: [], right: [] };
   let indexFilter = 'all';
 
   F.isSpreadActive = () => F.state.settings.spreadMode && window.innerWidth >= 900;
@@ -280,9 +282,36 @@ window.Folio = window.Folio || {};
       ctx.strokeStyle = st.color;
       ctx.lineWidth = st.size;
       ctx.globalAlpha = st.alpha || 1;
-      ctx.moveTo(st.points[0].x * w, st.points[0].y * h);
-      for (let i = 1; i < st.points.length; i++) {
-        ctx.lineTo(st.points[i].x * w, st.points[i].y * h);
+
+      const shape = st.shape || 'freehand';
+      const p0 = st.points[0];
+      const p1 = st.points[st.points.length - 1];
+      const x0 = p0.x * w, y0 = p0.y * h;
+      const x1 = p1.x * w, y1 = p1.y * h;
+
+      if (shape === 'line') {
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+      } else if (shape === 'rect') {
+        ctx.rect(x0, y0, x1 - x0, y1 - y0);
+      } else if (shape === 'circle') {
+        const rx = Math.abs(x1 - x0) / 2;
+        const ry = Math.abs(y1 - y0) / 2;
+        ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+      } else if (shape === 'arrow') {
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        const angle = Math.atan2(y1 - y0, x1 - x0);
+        const head = Math.max(10, st.size * 3.8);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - head * Math.cos(angle - Math.PI / 6), y1 - head * Math.sin(angle - Math.PI / 6));
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - head * Math.cos(angle + Math.PI / 6), y1 - head * Math.sin(angle + Math.PI / 6));
+      } else {
+        ctx.moveTo(x0, y0);
+        for (let i = 1; i < st.points.length; i++) {
+          ctx.lineTo(st.points[i].x * w, st.points[i].y * h);
+        }
       }
       ctx.stroke();
       ctx.restore();
@@ -293,14 +322,14 @@ window.Folio = window.Folio || {};
     const canvas = document.getElementById(`ink-${side}`);
     let drawing = false;
     let currentStroke = null;
+    const shapeTools = ['line', 'rect', 'circle', 'arrow'];
 
     function getPt(e) {
       const r = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const src = (e.touches && e.touches[0]) ? e.touches[0] : (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : e;
       return {
-        x: (clientX - r.left) / canvas.width,
-        y: (clientY - r.top) / canvas.height
+        x: Math.max(0, Math.min(1, (src.clientX - r.left) / (r.width || 1))),
+        y: Math.max(0, Math.min(1, (src.clientY - r.top) / (r.height || 1)))
       };
     }
 
@@ -319,11 +348,14 @@ window.Folio = window.Folio || {};
         return;
       }
 
+      strokeRedoStack[side] = [];
+      const isShape = shapeTools.includes(activeTool);
       currentStroke = {
+        shape: isShape ? activeTool : 'freehand',
         color: activeTool === 'highlighter' ? '#e8c547' : activeInkColor,
-        size: activeTool === 'highlighter' ? 16 : 2.4,
-        alpha: activeTool === 'highlighter' ? 0.34 : 0.92,
-        points: [pt]
+        size: activeTool === 'highlighter' ? Math.max(12, activeBrushSize * 5) : activeBrushSize,
+        alpha: activeTool === 'highlighter' ? 0.34 : 0.94,
+        points: isShape ? [pt, pt] : [pt]
       };
       page.strokes.push(currentStroke);
     }
@@ -340,7 +372,11 @@ window.Folio = window.Folio || {};
         return;
       }
       if (currentStroke) {
-        currentStroke.points.push(pt);
+        if (currentStroke.shape && currentStroke.shape !== 'freehand') {
+          currentStroke.points[1] = pt;
+        } else {
+          currentStroke.points.push(pt);
+        }
         redrawCanvas(side, page);
       }
     }
@@ -353,7 +389,7 @@ window.Folio = window.Folio || {};
     }
 
     function eraseNear(page, pt) {
-      const thresh = 0.035;
+      const thresh = 0.04;
       page.strokes = page.strokes.filter(st =>
         !st.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) < thresh)
       );
@@ -364,8 +400,61 @@ window.Folio = window.Folio || {};
     window.addEventListener('mouseup', end);
     canvas.addEventListener('touchstart', start, { passive: false });
     canvas.addEventListener('touchmove', move, { passive: false });
-    canvas.addEventListener('touchend', end);
+    canvas.addEventListener('touchend', end, { passive: true });
+    canvas.addEventListener('touchcancel', end, { passive: true });
   }
+
+  F.undoInk = function () {
+    const page = F.getPageForSide(activeSide);
+    if (!page || !Array.isArray(page.strokes) || !page.strokes.length) return F.showToast('Nothing to undo');
+    strokeRedoStack[activeSide].push(page.strokes.pop());
+    redrawCanvas(activeSide, page);
+    F.scheduleSave();
+  };
+
+  F.redoInk = function () {
+    const page = F.getPageForSide(activeSide);
+    if (!page || !strokeRedoStack[activeSide] || !strokeRedoStack[activeSide].length) return F.showToast('Nothing to redo');
+    if (!Array.isArray(page.strokes)) page.strokes = [];
+    page.strokes.push(strokeRedoStack[activeSide].pop());
+    redrawCanvas(activeSide, page);
+    F.scheduleSave();
+  };
+
+  F.clearPageInk = function () {
+    const page = F.getPageForSide(activeSide);
+    if (!page || !Array.isArray(page.strokes) || !page.strokes.length) return F.showToast('Page has no drawings');
+    strokeRedoStack[activeSide] = [];
+    page.strokes = [];
+    redrawCanvas(activeSide, page);
+    F.scheduleSave();
+    F.showToast('Cleared drawings on this page');
+  };
+
+  F.exportDrawingPng = function () {
+    const canvas = document.getElementById(`ink-${activeSide}`);
+    if (!canvas) return;
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = getComputedStyle(document.getElementById('notebook-stage')).getPropertyValue('--paper-bg') || '#f4edd9';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, 0, 0);
+    const a = document.createElement('a');
+    a.href = out.toDataURL('image/png');
+    a.download = `folio-drawing-page-${(F.state.currentPageIndex || 0) + 1}.png`;
+    a.click();
+    F.showToast('Drawing saved as PNG!');
+  };
+
+  F.setBrushSize = function (size) {
+    activeBrushSize = Math.max(1, Math.min(20, Number(size) || 2.6));
+  };
+
+  F.setCustomInkColor = function (hex) {
+    if (hex) activeInkColor = hex;
+  };
 
   function updateToolModeUI() {
     document.querySelectorAll('.tool-mode-btn').forEach(btn => {

@@ -267,6 +267,24 @@ window.Folio = window.Folio || {};
       }
     });
 
+    // Enhanced Drawing Studio controls
+    const brushRange = document.getElementById('brush-size-range');
+    if (brushRange && F.setBrushSize) {
+      brushRange.addEventListener('input', (e) => F.setBrushSize(e.target.value));
+    }
+    const customColor = document.getElementById('custom-ink-color');
+    if (customColor && F.setCustomInkColor) {
+      customColor.addEventListener('input', (e) => F.setCustomInkColor(e.target.value));
+    }
+    const undoBtn = document.getElementById('btn-ink-undo');
+    if (undoBtn && F.undoInk) undoBtn.addEventListener('click', F.undoInk);
+    const redoBtn = document.getElementById('btn-ink-redo');
+    if (redoBtn && F.redoInk) redoBtn.addEventListener('click', F.redoInk);
+    const clearBtn = document.getElementById('btn-ink-clear');
+    if (clearBtn && F.clearPageInk) clearBtn.addEventListener('click', F.clearPageInk);
+    const pngBtn = document.getElementById('btn-ink-png');
+    if (pngBtn && F.exportDrawingPng) pngBtn.addEventListener('click', F.exportDrawingPng);
+
     // Global Search
     document.getElementById('global-search-input').addEventListener('input', (e) => handleGlobalSearch(e.target.value));
 

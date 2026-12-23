@@ -487,3 +487,84 @@
   45%  { transform: rotateY(88deg); opacity: 0.96; }
   100% { transform: rotateY(176deg); opacity: 0; }
 }
+
+/* Touch-friendly drawing canvas */
+.ink-canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.nb-surface.draw-mode,
+.nb-surface.draw-mode .ink-canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Phone & Tablet Responsive Fixes */
+@media (max-width: 768px) {
+  html, body, #app-root {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .book-wrapper {
+    padding: 6px 6px 4px;
+    align-items: stretch;
+  }
+
+  .book-cover,
+  .book-cover.single-mode {
+    max-width: 100%;
+    max-height: none;
+    height: 100%;
+    padding: 5px 6px 7px;
+    border-radius: 10px;
+  }
+
+  .book-cover::before {
+    display: none;
+  }
+
+  .pages-shell {
+    border-radius: 6px;
+  }
+
+  .nb-page-header {
+    padding: 8px 10px 4px !important;
+  }
+
+  .nb-page-footer {
+    padding: 4px 10px !important;
+    font-size: 10px !important;
+  }
+
+  .nb-block {
+    max-width: calc(100% - 16px) !important;
+    font-size: 15px;
+  }
+
+  .nb-block-handle {
+    opacity: 0.75;
+    touch-action: none;
+  }
+
+  #format-bar {
+    padding: 6px 8px;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #format-bar button,
+  #format-bar select {
+    min-height: 34px;
+  }
+
+  #notebook-tabs-bar {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sticky-note {
+    max-width: calc(100% - 20px);
+  }
+}
