@@ -1,0 +1,18 @@
+{
+  "name": "Folio Studio — Cloud Notebook & Drawing",
+  "short_name": "Folio Studio",
+  "description": "Real-paper notebook, multi-tab workspace, drawing studio, and Cloudflare D1 cloud auto-save accessible from any device.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a1511",
+  "theme_color": "#2b241e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%232b241e'/%3E%3Crect x='36' y='28' width='120' height='136' rx='14' fill='%232f5241' stroke='%23c9a25e' stroke-width='6'/%3E%3Cline x1='60' y1='64' x2='132' y2='64' stroke='%23f4edd9' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='60' y1='92' x2='132' y2='92' stroke='%23f4edd9' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='60' y1='120' x2='108' y2='120' stroke='%23f4edd9' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
