@@ -9,8 +9,8 @@ body,
   max-height: 100dvh;
   margin: 0;
   padding: 0;
-  background: #1b1612;
-  color: #f3ead8;
+  background: radial-gradient(circle at 20% 0%, #2a2119 0%, #191410 55%, #120e0b 100%);
+  color: #f5ede0;
   font-family: 'Inter', system-ui, sans-serif;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;

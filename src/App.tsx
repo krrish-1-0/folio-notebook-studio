@@ -693,6 +693,9 @@ export default function App() {
               </button>
               <span className="opacity-70 font-medium">
                 Page {state.currentPageIndex + 1} of {activeNotebook.pages.length}
+                <span className="hidden sm:inline opacity-65">
+                  {' '}· {(activePage.content || '').trim() ? (activePage.content || '').trim().split(/\s+/).length : 0} words
+                </span>
               </span>
               <button
                 onClick={() =>
