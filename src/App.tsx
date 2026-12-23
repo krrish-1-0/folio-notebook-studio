@@ -18,6 +18,7 @@ import {
   Plus,
   Redo2,
   Search,
+  Sparkles,
   Square,
   Trash2,
   Type,
@@ -27,6 +28,7 @@ import {
 import { DrawingCanvas } from './components/DrawingCanvas';
 import { useFolioStore } from './store/useFolioStore';
 import { DrawTool, PaperStyle, PaperTint, Stroke } from './types';
+import { autoArrangeText } from './utils/autoArrange';
 
 export default function App() {
   const store = useFolioStore();
@@ -457,6 +459,17 @@ export default function App() {
             <button onClick={exportPng} className="p-1.5 rounded hover:bg-white/10 text-emerald-300" title="Save drawing as PNG">
               <ImageDown className="w-3.5 h-3.5" />
             </button>
+            <button
+              onClick={() => {
+                const { text } = autoArrangeText(activePage.content);
+                store.updateCurrentPage({ content: text });
+              }}
+              className="flex items-center gap-1 px-2 py-1 rounded bg-[#c9a25e]/20 hover:bg-[#c9a25e]/30 text-[#f8e6bd] text-xs transition"
+              title="Auto-arrange tables, lists & spacing"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Arrange</span>
+            </button>
           </div>
 
           <select
@@ -504,8 +517,23 @@ export default function App() {
               <textarea
                 value={activePage.content}
                 onChange={(e) => store.updateCurrentPage({ content: e.target.value })}
-                placeholder="Write anything here... Switch to Pen, Line, Box, Oval, or Arrow above to draw directly on the page!"
-                className={`absolute inset-0 w-full h-full bg-transparent resize-none p-4 sm:p-6 font-serif text-[15px] sm:text-base leading-[28px] focus:outline-none z-10 ${
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text/plain');
+                  if (!pasted) return;
+                  const result = autoArrangeText(pasted);
+                  if (result.kind === 'table' || result.kind === 'list') {
+                    e.preventDefault();
+                    const el = e.currentTarget;
+                    const start = el.selectionStart;
+                    const end = el.selectionEnd;
+                    const before = activePage.content.slice(0, start);
+                    const after = activePage.content.slice(end);
+                    const next = `${before}${before && !before.endsWith('\n') ? '\n' : ''}${result.text}${after && !after.startsWith('\n') ? '\n' : ''}${after}`;
+                    store.updateCurrentPage({ content: next });
+                  }
+                }}
+                placeholder="Write or paste anything (tables, Excel rows, lists auto-arrange automatically!)..."
+                className={`absolute inset-0 w-full h-full bg-transparent resize-none p-4 sm:p-6 font-mono text-[13.5px] sm:text-sm leading-[28px] focus:outline-none z-10 ${
                   tool !== 'type' ? 'pointer-events-none select-none' : ''
                 }`}
               />
