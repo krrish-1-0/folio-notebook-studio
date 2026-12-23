@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: #1b1612;
+  color: #f3ead8;
+  font-family: 'Inter', system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Paper Surface Styles */
+.paper-cream { --paper-bg: #f5efe0; --paper-ink: #2b241d; --paper-line: rgba(110, 92, 68, 0.22); }
+.paper-sage { --paper-bg: #e8f0e6; --paper-ink: #223026; --paper-line: rgba(65, 98, 76, 0.22); }
+.paper-sepia { --paper-bg: #efe3cb; --paper-ink: #36291c; --paper-line: rgba(118, 86, 50, 0.24); }
+.paper-midnight { --paper-bg: #1e2228; --paper-ink: #e5e9f0; --paper-line: rgba(255, 255, 255, 0.11); }
+
+.paper-surface {
+  background-color: var(--paper-bg);
+  color: var(--paper-ink);
+}
+
+.paper-ruled {
+  background-image: linear-gradient(to bottom, transparent 27px, var(--paper-line) 28px);
+  background-size: 100% 28px;
+}
+
+.paper-dots {
+  background-image: radial-gradient(var(--paper-line) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}
+
+.paper-grid {
+  background-image:
+    linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.ink-canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Clean scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(201, 162, 94, 0.25); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(201, 162, 94, 0.45); }
