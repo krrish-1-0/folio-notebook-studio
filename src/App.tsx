@@ -39,6 +39,7 @@ export default function App() {
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [tool, setTool] = useState<DrawTool>('type');
+  const [readMode, setReadMode] = useState(false);
   const [inkColor, setInkColor] = useState('#2b2520');
   const [brushSize, setBrushSize] = useState(3);
   const [redoStack, setRedoStack] = useState<Stroke[]>([]);
@@ -539,6 +540,18 @@ export default function App() {
               <Sparkles className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Arrange</span>
             </button>
+            <button
+              onClick={() => setReadMode((v) => !v)}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition border ${
+                readMode
+                  ? 'bg-sky-500/25 text-sky-200 border-sky-400/50 font-semibold'
+                  : 'bg-white/10 hover:bg-white/15 text-[#d7cbb9] border-white/10'
+              }`}
+              title="Toggle inline clickable links where you wrote them"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{readMode ? 'Edit' : 'Links'}</span>
+            </button>
           </div>
 
           <select
@@ -583,29 +596,59 @@ export default function App() {
 
             {/* Interactive Write + Vector Draw Surface */}
             <div className={`relative flex-1 min-h-0 paper-surface paper-${activeNotebook.paperStyle}`}>
-              <textarea
-                value={activePage.content}
-                onChange={(e) => store.updateCurrentPage({ content: e.target.value })}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData.getData('text/plain');
-                  if (!pasted) return;
-                  const result = autoArrangeText(pasted);
-                  if (result.kind === 'table' || result.kind === 'list') {
-                    e.preventDefault();
-                    const el = e.currentTarget;
-                    const start = el.selectionStart;
-                    const end = el.selectionEnd;
-                    const before = activePage.content.slice(0, start);
-                    const after = activePage.content.slice(end);
-                    const next = `${before}${before && !before.endsWith('\n') ? '\n' : ''}${result.text}${after && !after.startsWith('\n') ? '\n' : ''}${after}`;
-                    store.updateCurrentPage({ content: next });
-                  }
-                }}
-                placeholder="Write or paste anything (tables, Excel rows, lists auto-arrange automatically!)..."
-                className={`absolute inset-0 w-full h-full bg-transparent resize-none p-4 sm:p-6 font-mono text-[13.5px] sm:text-sm leading-[28px] focus:outline-none z-10 ${
-                  tool !== 'type' ? 'pointer-events-none select-none' : ''
-                }`}
-              />
+              {readMode ? (
+                <div className="absolute inset-0 w-full h-full overflow-y-auto p-4 sm:p-6 font-mono text-[13.5px] sm:text-sm leading-[28px] whitespace-pre-wrap break-words z-10">
+                  {(activePage.content || 'Nothing written yet. Tap Edit to start writing.').split(
+                    /((?:https?:\/\/|www\.)[^\s<>)"']+|(?<![@\w])(?:[a-z0-9-]+\.)+(?:com|in|org|net|io|app|dev|co|ai|me|xyz|gov|edu|info|gg|tv)(?:\/[^\s<>)"']*)?)/gi
+                  ).map((part, i) => {
+                    const isUrl =
+                      /^(?:https?:\/\/|www\.)[^\s<>)"']+$|^(?:[a-z0-9-]+\.)+(?:com|in|org|net|io|app|dev|co|ai|me|xyz|gov|edu|info|gg|tv)(?:\/[^\s<>)"']*)?$/i.test(
+                        part
+                      );
+                    if (!isUrl) return <React.Fragment key={i}>{part}</React.Fragment>;
+                    const clean = part.replace(/[.,;:!?]+$/, '');
+                    const trail = part.slice(clean.length);
+                    const href = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+                    return (
+                      <React.Fragment key={i}>
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sky-600 dark:text-sky-400 underline decoration-sky-500/70 hover:opacity-80 font-medium"
+                        >
+                          {clean}
+                        </a>
+                        {trail}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              ) : (
+                <textarea
+                  value={activePage.content}
+                  onChange={(e) => store.updateCurrentPage({ content: e.target.value })}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData('text/plain');
+                    if (!pasted) return;
+                    const result = autoArrangeText(pasted);
+                    if (result.kind === 'table' || result.kind === 'list') {
+                      e.preventDefault();
+                      const el = e.currentTarget;
+                      const start = el.selectionStart;
+                      const end = el.selectionEnd;
+                      const before = activePage.content.slice(0, start);
+                      const after = activePage.content.slice(end);
+                      const next = `${before}${before && !before.endsWith('\n') ? '\n' : ''}${result.text}${after && !after.startsWith('\n') ? '\n' : ''}${after}`;
+                      store.updateCurrentPage({ content: next });
+                    }
+                  }}
+                  placeholder="Write or paste anything (tables, Excel rows, lists auto-arrange automatically!)..."
+                  className={`absolute inset-0 w-full h-full bg-transparent resize-none p-4 sm:p-6 font-mono text-[13.5px] sm:text-sm leading-[28px] focus:outline-none z-10 ${
+                    tool !== 'type' ? 'pointer-events-none select-none' : ''
+                  }`}
+                />
+              )}
               <DrawingCanvas
                 strokes={activePage.strokes || []}
                 tool={tool}
