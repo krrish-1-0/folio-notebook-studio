@@ -9,18 +9,18 @@ body,
   max-height: 100dvh;
   margin: 0;
   padding: 0;
-  background: radial-gradient(circle at 20% 0%, #2a2119 0%, #191410 55%, #120e0b 100%);
-  color: #f5ede0;
-  font-family: 'Inter', system-ui, sans-serif;
+  background: #0f0f10;
+  color: #f4f4f5;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Paper Surface Styles */
-.paper-cream { --paper-bg: #f5efe0; --paper-ink: #2b241d; --paper-line: rgba(110, 92, 68, 0.22); }
-.paper-sage { --paper-bg: #e8f0e6; --paper-ink: #223026; --paper-line: rgba(65, 98, 76, 0.22); }
-.paper-sepia { --paper-bg: #efe3cb; --paper-ink: #36291c; --paper-line: rgba(118, 86, 50, 0.24); }
-.paper-midnight { --paper-bg: #1e2228; --paper-ink: #e5e9f0; --paper-line: rgba(255, 255, 255, 0.11); }
+/* Paper Surface Styles — Clean Notion / Apple Notes Minimal */
+.paper-cream { --paper-bg: #fafaf9; --paper-ink: #18181b; --paper-line: rgba(24, 24, 27, 0.08); }
+.paper-sage { --paper-bg: #f2f7f4; --paper-ink: #14281d; --paper-line: rgba(20, 40, 29, 0.09); }
+.paper-sepia { --paper-bg: #f7f1e6; --paper-ink: #292017; --paper-line: rgba(41, 32, 23, 0.09); }
+.paper-midnight { --paper-bg: #18181b; --paper-ink: #e4e4e7; --paper-line: rgba(255, 255, 255, 0.07); }
 
 .paper-surface {
   background-color: var(--paper-bg);
