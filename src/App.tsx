@@ -59,18 +59,23 @@ export default function App() {
   }, [search, selectedFolderId, state.notebooks]);
 
   const detectedLinks = useMemo(() => {
-    const text = activePage.content || '';
-    const matches = text.match(/(?:https?:\/\/|www\.)[^\s<>)"']+/gi) || [];
+    const text = `${activePage.title || ''}\n${activePage.content || ''}`;
+    const matches =
+      text.match(/(?:https?:\/\/|www\.)[^\s<>)"']+|(?<![@\w])(?:[a-z0-9-]+\.)+(?:com|in|org|net|io|app|dev|co|ai|me|xyz|gov|edu|info|gg|tv)(?:\/[^\s<>)"']*)?/gi) || [];
     const seen = new Set<string>();
     return matches
       .map((raw) => raw.replace(/[.,;:!?]+$/, ''))
       .filter((u) => {
-        if (seen.has(u)) return false;
-        seen.add(u);
+        const key = u.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
         return true;
       })
-      .map((u) => ({ label: u.replace(/^https?:\/\//i, ''), href: u.startsWith('http') ? u : `https://${u}` }));
-  }, [activePage.content]);
+      .map((u) => ({
+        label: u.replace(/^https?:\/\//i, ''),
+        href: /^https?:\/\//i.test(u) ? u : `https://${u}`
+      }));
+  }, [activePage.title, activePage.content]);
 
   const openInNewBrowserTab = (nbId: string) => {
     const url = new URL(window.location.href);

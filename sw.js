@@ -1,4 +1,4 @@
-const CACHE_NAME = 'folio-studio-pwa-v1';
+const CACHE_NAME = 'folio-studio-pwa-v2';
 const ASSETS = [
   '/',
   '/index.html',
