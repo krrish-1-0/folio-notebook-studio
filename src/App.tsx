@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FolderPlus,
   Highlighter,
+  Home,
   ImageDown,
   Menu,
   Minus,
@@ -32,6 +33,7 @@ export default function App() {
   const { activeNotebook, activePage, state, openTabs, syncStatus, workspaceId } = store;
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [view, setView] = useState<'home' | 'editor'>('editor');
   const [search, setSearch] = useState('');
   const [tool, setTool] = useState<DrawTool>('type');
   const [inkColor, setInkColor] = useState('#2b2520');
@@ -153,8 +155,22 @@ export default function App() {
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={() => {
+                setView('home');
+                setSidebarOpen(false);
+              }}
+              className={`col-span-2 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                view === 'home' ? 'bg-[#c9a25e]/25 text-[#f8e6bd] border border-[#c9a25e]/40' : 'bg-white/5 hover:bg-white/10 text-[#d7cbb9]'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5" /> Home / All Notebooks
+            </button>
+            <button
+              onClick={() => {
                 const name = prompt('Notebook name:', 'New Notebook');
-                if (name) store.createNotebook(name);
+                if (name) {
+                  store.createNotebook(name);
+                  setView('editor');
+                }
               }}
               className="flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1e1812] hover:bg-[#d8b26e] transition"
             >
@@ -183,6 +199,7 @@ export default function App() {
                 key={nb.id}
                 onClick={() => {
                   store.openNotebook(nb.id);
+                  setView('editor');
                   setSidebarOpen(false);
                 }}
                 className={`group flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer transition ${
@@ -248,14 +265,29 @@ export default function App() {
           >
             <Menu className="w-4 h-4" />
           </button>
+          <button
+            onClick={() => setView('home')}
+            className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-t-lg text-xs border-b-2 transition ${
+              view === 'home'
+                ? 'bg-[#2a221c] text-[#f8e6bd] border-[#c9a25e] font-medium'
+                : 'text-[#bcae9b] hover:bg-white/5 border-transparent'
+            }`}
+            title="Return to Home Page"
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Home</span>
+          </button>
           {openTabs.map((id) => {
             const nb = state.notebooks.find((n) => n.id === id);
             if (!nb) return null;
-            const active = nb.id === activeNotebook.id;
+            const active = view === 'editor' && nb.id === activeNotebook.id;
             return (
               <div
                 key={nb.id}
-                onClick={() => store.openNotebook(nb.id)}
+                onClick={() => {
+                  store.openNotebook(nb.id);
+                  setView('editor');
+                }}
                 className={`group shrink-0 flex items-center gap-1.5 pl-2.5 pr-1 py-1.5 rounded-t-lg text-xs cursor-pointer border-b-2 transition max-w-[180px] ${
                   active
                     ? 'bg-[#2a221c] text-[#f5ebd8] border-[#c9a25e] font-medium'
@@ -291,6 +323,89 @@ export default function App() {
           })}
         </div>
 
+        {/* Home Dashboard View vs Editor View */}
+        {view === 'home' ? (
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-serif text-2xl font-semibold text-[#f5ebd8]">Folio Studio Home</h1>
+                <p className="text-xs text-[#a99b87] mt-0.5">
+                  {state.notebooks.length} notebook{state.notebooks.length === 1 ? '' : 's'} ·{' '}
+                  {state.notebooks.reduce((sum, n) => sum + n.pages.length, 0)} pages · Synced with Cloudflare D1
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const name = prompt('Notebook name:', 'New Notebook');
+                    if (name) {
+                      store.createNotebook(name);
+                      setView('editor');
+                    }
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1e1812] hover:bg-[#d8b26e] transition"
+                >
+                  <Plus className="w-4 h-4" /> New Notebook
+                </button>
+                <button
+                  onClick={() => {
+                    const name = prompt('Folder name:', 'New Folder');
+                    if (name) store.createFolder(name);
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs bg-white/10 hover:bg-white/15 transition"
+                >
+                  <FolderPlus className="w-4 h-4 text-[#c9a25e]" /> New Folder
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {filteredNotebooks.map((nb) => (
+                <div
+                  key={nb.id}
+                  onClick={() => {
+                    store.openNotebook(nb.id);
+                    setView('editor');
+                  }}
+                  className="group rounded-xl overflow-hidden bg-[#241e19] border border-white/10 hover:border-[#c9a25e]/50 cursor-pointer transition shadow-lg flex flex-col"
+                >
+                  <div className="h-24 p-3 flex flex-col justify-between" style={{ background: nb.coverColor }}>
+                    <div className="flex justify-end gap-1">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openInNewBrowserTab(nb.id);
+                        }}
+                        className="p-1.5 rounded-md bg-black/25 hover:bg-black/45 text-white transition"
+                        title="Open in new browser tab"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                      {state.notebooks.length > 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm(`Delete "${nb.name}"?`)) store.deleteNotebook(nb.id);
+                          }}
+                          className="p-1.5 rounded-md bg-black/25 hover:bg-rose-600/80 text-white transition"
+                          title="Delete notebook"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="font-serif font-semibold text-base text-white drop-shadow truncate">{nb.name}</div>
+                  </div>
+                  <div className="px-3.5 py-2.5 flex items-center justify-between text-[11px] text-[#cbbda9]">
+                    <span>{nb.pages.length} page{nb.pages.length === 1 ? '' : 's'}</span>
+                    <span className="capitalize">{nb.paperStyle} · {nb.paperTint}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Drawing & Paper Toolbar */}
         <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-2 bg-[#231d18] border-b border-white/10 overflow-x-auto">
           <div className="flex items-center gap-0.5 bg-black/30 p-0.5 rounded-lg border border-white/10 shrink-0">
@@ -433,6 +548,8 @@ export default function App() {
             </div>
           </div>
         </div>
+        </>
+        )}
       </main>
 
       {/* Cloud Sync Modal */}
