@@ -4,8 +4,8 @@
   "description": "Real hardcover paper notebook, 2-page spread, vector drawing studio, multi-tab workspace, and Cloudflare D1 cloud auto-save accessible from any device.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d0d0f",
-  "theme_color": "#141417",
+  "background_color": "#131210",
+  "theme_color": "#1a1815",
   "orientation": "any",
   "icons": [
     {

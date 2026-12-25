@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BookPlus,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react';
 import { Folder, Notebook, PAPER_STYLES } from '../types';
 
-const FOLDER_COLORS = ['#d4a857', '#5d9b79', '#d1735a', '#6b8ec2', '#b074a8', '#52a3a3', '#c9884c', '#8a9a5b'];
+const FOLDER_COLORS = ['#c96f43', '#5c8a6c', '#b88b4a', '#5b7899', '#8e6580', '#4c8686', '#9e6246', '#768259'];
 
 type SortMode = 'updated' | 'name' | 'pages';
 type ViewMode = 'grid' | 'list';
@@ -114,7 +115,6 @@ export const HomeDashboard: React.FC<Props> = ({
 
   const q = search.trim().toLowerCase();
 
-  // Folders visible in current directory (or matching search across all levels)
   const visibleFolders = useMemo(() => {
     const list = q
       ? folders.filter((f) => f.name.toLowerCase().includes(q))
@@ -127,7 +127,6 @@ export const HomeDashboard: React.FC<Props> = ({
     );
   }, [folders, q, selectedFolderId, showAllBooks, sortBy]);
 
-  // Notebooks visible in current directory (or matching search / "All Books")
   const visibleNotebooks = useMemo(() => {
     const list = notebooks.filter((n) => {
       if (q) {
@@ -158,7 +157,7 @@ export const HomeDashboard: React.FC<Props> = ({
   };
 
   const getFolderName = (folderId: string | null) =>
-    folderId ? folders.find((f) => f.id === folderId)?.name || 'Unknown' : 'Home';
+    folderId ? folders.find((f) => f.id === folderId)?.name || 'Library' : 'Library';
 
   const handleDropOnFolder = (e: React.DragEvent, targetFolderId: string | null) => {
     e.preventDefault();
@@ -183,27 +182,35 @@ export const HomeDashboard: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7 animate-folio-in">
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Header Row */}
+    <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-10 sm:py-8 animate-folio-in">
+      <div className="max-w-5xl mx-auto space-y-7">
+        {/* Quiet Editorial Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <h1
-              className="text-2xl sm:text-3xl font-semibold tracking-tight text-white flex items-center gap-2.5 truncate"
-              style={{ fontFamily: "'Lora', Georgia, serif" }}
+              className="folio-serif text-3xl sm:text-[34px] font-medium tracking-tight leading-tight flex items-center gap-3 truncate"
+              style={{ color: 'var(--ink-primary)' }}
             >
               {curFolder ? (
                 <>
-                  <FolderOpen className="w-7 h-7 shrink-0" style={{ color: curFolder.color }} />
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ background: curFolder.color }}
+                  />
                   <span className="truncate">{curFolder.name}</span>
                 </>
               ) : (
-                'Your Library & Folders'
+                'Library'
               )}
             </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              {folders.length} folder{folders.length === 1 ? '' : 's'} · {notebooks.length} notebook
-              {notebooks.length === 1 ? '' : 's'} · {totalPages} pages · {statusLabel}
+            <p className="text-[12.5px] mt-1.5" style={{ color: 'var(--ink-muted)' }}>
+              {folders.length} {folders.length === 1 ? 'folder' : 'folders'}
+              <span className="mx-1.5 opacity-45">·</span>
+              {notebooks.length} {notebooks.length === 1 ? 'notebook' : 'notebooks'}
+              <span className="mx-1.5 opacity-45">·</span>
+              {totalPages} {totalPages === 1 ? 'page' : 'pages'}
+              <span className="mx-1.5 opacity-45">·</span>
+              {statusLabel}
             </p>
           </div>
 
@@ -216,31 +223,31 @@ export const HomeDashboard: React.FC<Props> = ({
                   color: FOLDER_COLORS[folders.length % FOLDER_COLORS.length]
                 })
               }
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.06] hover:bg-white/[0.11] text-zinc-100 border border-white/[0.09]"
+              className="folio-btn-secondary flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
             >
-              <FolderPlus className="w-4 h-4 text-[#c9a25e]" />
+              <FolderPlus className="w-3.5 h-3.5" style={{ color: 'var(--ink-muted)' }} />
               <span>{curFolder ? 'New Subfolder' : 'New Folder'}</span>
             </button>
 
             <button
               onClick={() => onCreateNotebook(selectedFolderId)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e] shadow-md"
+              className="folio-btn-primary flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium"
             >
-              <Plus className="w-4 h-4" />
-              <span>{curFolder ? 'New Book Here' : 'New Notebook'}</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>{curFolder ? 'New Book' : 'New Notebook'}</span>
             </button>
 
-            <div className="flex items-center gap-1 ml-0.5">
+            <div className="flex items-center gap-0.5 pl-1 ml-0.5 border-l" style={{ borderColor: 'var(--border-hairline)' }}>
               <button
                 onClick={onExportBackup}
-                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-300"
+                className="folio-btn-quiet p-1.5 rounded-lg"
                 title="Export full library backup (.json)"
               >
                 <Download className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => fileRef.current?.click()}
-                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-300"
+                className="folio-btn-quiet p-1.5 rounded-lg"
                 title="Import library backup (.json)"
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -260,13 +267,13 @@ export const HomeDashboard: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* File Manager Breadcrumb + Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 p-2 rounded-2xl bg-[#141418]/90 border border-white/[0.07]">
-          <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+        {/* Calm Breadcrumb & View Controls Bar */}
+        <div className="folio-bar flex flex-wrap items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-xl">
+          <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
             <button
               disabled={!history.length}
               onClick={goBack}
-              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-30 text-zinc-300 shrink-0"
+              className="folio-btn-quiet p-1.5 rounded-lg disabled:opacity-25 shrink-0"
               title="Back"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -274,13 +281,15 @@ export const HomeDashboard: React.FC<Props> = ({
             <button
               disabled={!curFolder}
               onClick={() => navigateFolder(curFolder?.parentId || null)}
-              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-30 text-zinc-300 shrink-0"
+              className="folio-btn-quiet p-1.5 rounded-lg disabled:opacity-25 shrink-0"
               title="Up One Folder"
             >
               <ArrowUp className="w-3.5 h-3.5" />
             </button>
 
-            <nav className="flex items-center gap-1 text-xs px-1 min-w-0">
+            <div className="w-px h-4 folio-divider mx-1 shrink-0" />
+
+            <nav className="flex items-center gap-0.5 text-xs min-w-0">
               <button
                 onClick={() => navigateFolder(null)}
                 onDragOver={(e) => {
@@ -289,54 +298,64 @@ export const HomeDashboard: React.FC<Props> = ({
                 }}
                 onDragLeave={() => setDropTarget(null)}
                 onDrop={(e) => handleDropOnFolder(e, null)}
-                className={`px-2 py-1 rounded-lg shrink-0 transition ${
-                  selectedFolderId === null ? 'text-[#f5db9f] font-semibold bg-[#c9a25e]/15' : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
-                } ${dropTarget === 'root' ? 'ring-2 ring-[#c9a25e]' : ''}`}
+                className={`px-2 py-1 rounded-md shrink-0 transition ${
+                  selectedFolderId === null
+                    ? 'font-medium'
+                    : 'hover:opacity-100 opacity-70'
+                }`}
+                style={{
+                  color: selectedFolderId === null ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                  background: selectedFolderId === null ? 'var(--surface-3)' : 'transparent',
+                  boxShadow: dropTarget === 'root' ? '0 0 0 2px var(--accent)' : undefined
+                }}
               >
-                Home
+                Library
               </button>
-              {breadcrumbs.map((f, idx) => (
-                <React.Fragment key={f.id}>
-                  <span className="text-zinc-600">/</span>
-                  <button
-                    onClick={() => navigateFolder(f.id)}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDropTarget(f.id);
-                    }}
-                    onDragLeave={() => setDropTarget(null)}
-                    onDrop={(e) => handleDropOnFolder(e, f.id)}
-                    className={`px-2 py-1 rounded-lg truncate max-w-[150px] shrink-0 transition ${
-                      idx === breadcrumbs.length - 1
-                        ? 'text-[#f5db9f] font-semibold bg-[#c9a25e]/15'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
-                    } ${dropTarget === f.id ? 'ring-2 ring-[#c9a25e]' : ''}`}
-                  >
-                    {f.name}
-                  </button>
-                </React.Fragment>
-              ))}
+              {breadcrumbs.map((f, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <React.Fragment key={f.id}>
+                    <ChevronRight className="w-3 h-3 shrink-0" style={{ color: 'var(--ink-faint)' }} />
+                    <button
+                      onClick={() => navigateFolder(f.id)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropTarget(f.id);
+                      }}
+                      onDragLeave={() => setDropTarget(null)}
+                      onDrop={(e) => handleDropOnFolder(e, f.id)}
+                      className="px-2 py-1 rounded-md truncate max-w-[160px] shrink-0 transition"
+                      style={{
+                        color: isLast ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                        fontWeight: isLast ? 500 : 400,
+                        background: isLast ? 'var(--surface-3)' : 'transparent',
+                        boxShadow: dropTarget === f.id ? '0 0 0 2px var(--accent)' : undefined
+                      }}
+                    >
+                      {f.name}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
             </nav>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             {selectedFolderId === null && !q && (
-              <div className="flex items-center rounded-xl bg-white/[0.04] p-0.5 border border-white/[0.07] text-[11px]">
+              <div className="folio-segmented flex items-center rounded-lg p-0.5 text-[11px]">
                 <button
                   onClick={() => setShowAllBooks(false)}
-                  className={`px-2.5 py-1 rounded-lg transition ${
-                    !showAllBooks ? 'bg-[#c9a25e] text-[#1a140f] font-semibold' : 'text-zinc-400 hover:text-white'
-                  }`}
+                  className={`px-2.5 py-1 rounded-md transition ${!showAllBooks ? 'folio-seg-active font-medium' : ''}`}
+                  style={!showAllBooks ? undefined : { color: 'var(--ink-muted)' }}
                 >
                   Folders
                 </button>
                 <button
                   onClick={() => setShowAllBooks(true)}
-                  className={`px-2.5 py-1 rounded-lg transition ${
-                    showAllBooks ? 'bg-[#c9a25e] text-[#1a140f] font-semibold' : 'text-zinc-400 hover:text-white'
-                  }`}
+                  className={`px-2.5 py-1 rounded-md transition ${showAllBooks ? 'folio-seg-active font-medium' : ''}`}
+                  style={showAllBooks ? undefined : { color: 'var(--ink-muted)' }}
                 >
-                  All Books ({notebooks.length})
+                  All ({notebooks.length})
                 </button>
               </div>
             )}
@@ -344,29 +363,27 @@ export const HomeDashboard: React.FC<Props> = ({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortMode)}
-              className="text-xs rounded-lg px-2 py-1.5 bg-white/[0.06] border border-white/[0.08] text-zinc-200 focus:outline-none cursor-pointer"
+              className="folio-select text-[11.5px] rounded-lg px-2 py-1 cursor-pointer"
               title="Sort items"
             >
-              <option value="updated" className="bg-zinc-900">Recent</option>
-              <option value="name" className="bg-zinc-900">Name (A–Z)</option>
-              <option value="pages" className="bg-zinc-900">Most Pages</option>
+              <option value="updated">Recent</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="pages">Most Pages</option>
             </select>
 
-            <div className="flex items-center rounded-lg bg-white/[0.04] p-0.5 border border-white/[0.07]">
+            <div className="folio-segmented flex items-center rounded-lg p-0.5">
               <button
                 onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-md ${
-                  viewMode === 'grid' ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-zinc-200'
-                }`}
+                className={`p-1 rounded-md ${viewMode === 'grid' ? 'folio-seg-active' : ''}`}
+                style={viewMode === 'grid' ? undefined : { color: 'var(--ink-muted)' }}
                 title="Grid view"
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => setViewMode('list')}
-                className={`p-1.5 rounded-md ${
-                  viewMode === 'list' ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-zinc-200'
-                }`}
+                className={`p-1 rounded-md ${viewMode === 'list' ? 'folio-seg-active' : ''}`}
+                style={viewMode === 'list' ? undefined : { color: 'var(--ink-muted)' }}
                 title="Details list view"
               >
                 <List className="w-3.5 h-3.5" />
@@ -376,17 +393,20 @@ export const HomeDashboard: React.FC<Props> = ({
         </div>
 
         {/* =======================================================
-            FOLDERS SECTION (Clearly visible right on Home!)
+            FOLDERS SECTION
         ======================================================= */}
         {(visibleFolders.length > 0 || (!q && !showAllBooks)) && (
-          <section className="space-y-3">
+          <section className="space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs uppercase tracking-wider font-semibold text-zinc-400 flex items-center gap-2">
-                <FolderIcon className="w-3.5 h-3.5 text-[#c9a25e]" />
-                <span>{curFolder ? 'Subfolders' : 'Folders'} ({visibleFolders.length})</span>
+              <h2
+                className="text-[11px] uppercase tracking-[0.08em] font-medium flex items-center gap-2"
+                style={{ color: 'var(--ink-muted)' }}
+              >
+                <span>{curFolder ? 'Subfolders' : 'Folders'}</span>
+                <span className="tabular-nums opacity-65">{visibleFolders.length}</span>
               </h2>
-              <span className="hidden sm:inline text-[11px] text-zinc-500">
-                Drag any notebook onto a folder to organize
+              <span className="hidden sm:inline text-[11px]" style={{ color: 'var(--ink-faint)' }}>
+                Drag a notebook onto any folder to file it
               </span>
             </div>
 
@@ -399,12 +419,18 @@ export const HomeDashboard: React.FC<Props> = ({
                     color: FOLDER_COLORS[folders.length % FOLDER_COLORS.length]
                   })
                 }
-                className="w-full py-5 rounded-2xl border border-dashed border-white/[0.12] hover:border-[#c9a25e]/50 bg-white/[0.02] hover:bg-white/[0.04] text-xs text-zinc-400 hover:text-[#f5db9f] flex items-center justify-center gap-2 transition"
+                className="w-full py-5 rounded-xl border border-dashed text-xs flex items-center justify-center gap-2 transition hover:opacity-100 opacity-80"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-muted)',
+                  background: 'transparent'
+                }}
               >
-                <FolderPlus className="w-4 h-4" /> Create {curFolder ? 'a subfolder inside ' + curFolder.name : 'your first folder'}
+                <FolderPlus className="w-4 h-4" />
+                <span>Create {curFolder ? `a subfolder inside ${curFolder.name}` : 'your first folder'}</span>
               </button>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pt-1">
                 {visibleFolders.map((folder) => {
                   const counts = countFolderContents(folder.id);
                   const isDrop = dropTarget === folder.id;
@@ -418,30 +444,32 @@ export const HomeDashboard: React.FC<Props> = ({
                       }}
                       onDragLeave={() => setDropTarget(null)}
                       onDrop={(e) => handleDropOnFolder(e, folder.id)}
-                      className={`group relative rounded-2xl p-4 cursor-pointer border transition-all duration-200 ${
-                        isDrop
-                          ? 'bg-[#c9a25e]/20 border-[#c9a25e] scale-[1.02] shadow-lg'
-                          : 'bg-[#17171c] border-white/[0.08] hover:border-white/20 hover:-translate-y-0.5 hover:shadow-xl'
-                      }`}
+                      className="folio-card folder-card group rounded-xl p-4 cursor-pointer"
+                      style={
+                        {
+                          '--folder-accent': folder.color,
+                          borderColor: isDrop ? 'var(--accent)' : undefined,
+                          background: isDrop ? 'var(--accent-soft)' : undefined,
+                          transform: isDrop ? 'translateY(-2px) scale(1.015)' : undefined
+                        } as React.CSSProperties
+                      }
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div
-                          className="w-11 h-10 rounded-xl flex items-center justify-center shrink-0"
-                          style={{ background: `${folder.color}22`, border: `1px solid ${folder.color}55` }}
-                        >
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <FolderIcon
-                            className="w-5 h-5"
-                            style={{ color: folder.color, fill: `${folder.color}40` }}
+                            className="w-5 h-5 shrink-0"
+                            style={{ color: folder.color, fill: `${folder.color}28` }}
+                            strokeWidth={1.6}
                           />
                         </div>
 
-                        <div className="flex items-center gap-0.5 shrink-0">
+                        <div className="reveal-on-hover flex items-center gap-0.5 shrink-0 -mr-1 -mt-1">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               onCreateNotebook(folder.id);
                             }}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-[#f5db9f] hover:bg-white/[0.08]"
+                            className="folio-btn-quiet p-1.5 rounded-md"
                             title={`New notebook inside "${folder.name}"`}
                           >
                             <BookPlus className="w-3.5 h-3.5" />
@@ -456,8 +484,8 @@ export const HomeDashboard: React.FC<Props> = ({
                                 color: folder.color
                               });
                             }}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08]"
-                            title="Rename / Color"
+                            className="folio-btn-quiet p-1.5 rounded-md"
+                            title="Rename or change color"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -473,7 +501,10 @@ export const HomeDashboard: React.FC<Props> = ({
                                 if (selectedFolderId === folder.id) navigateFolder(folder.parentId || null);
                               }
                             }}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/15"
+                            className="p-1.5 rounded-md transition hover:opacity-100 opacity-75"
+                            style={{ color: 'var(--ink-muted)' }}
+                            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger-text)')}
+                            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--ink-muted)')}
                             title="Delete folder"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -481,11 +512,16 @@ export const HomeDashboard: React.FC<Props> = ({
                         </div>
                       </div>
 
-                      <div className="mt-3.5">
-                        <h3 className="font-semibold text-sm text-zinc-100 truncate">{folder.name}</h3>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">
-                          {counts.bookCount} book{counts.bookCount === 1 ? '' : 's'}
-                          {counts.subCount > 0 ? ` · ${counts.subCount} subfolder${counts.subCount === 1 ? '' : 's'}` : ''}
+                      <div className="mt-4">
+                        <h3
+                          className="font-medium text-[14px] truncate tracking-tight"
+                          style={{ color: 'var(--ink-primary)' }}
+                        >
+                          {folder.name}
+                        </h3>
+                        <p className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                          {counts.bookCount} {counts.bookCount === 1 ? 'book' : 'books'}
+                          {counts.subCount > 0 ? ` · ${counts.subCount} sub` : ''}
                           {counts.pageTotal > 0 ? ` · ${counts.pageTotal}p` : ''}
                         </p>
                       </div>
@@ -498,49 +534,61 @@ export const HomeDashboard: React.FC<Props> = ({
         )}
 
         {/* =======================================================
-            NOTEBOOKS SECTION (Hardcover Books Grid or Details List)
+            HARDCOVER NOTEBOOKS SHELF
         ======================================================= */}
-        <section className="space-y-3">
+        <section className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs uppercase tracking-wider font-semibold text-zinc-400">
-              {q
-                ? `Matching Notebooks (${visibleNotebooks.length})`
-                : curFolder
-                ? `Notebooks in ${curFolder.name} (${visibleNotebooks.length})`
-                : showAllBooks
-                ? `All Notebooks (${visibleNotebooks.length})`
-                : `Unfiled Notebooks (${unfiledCount})`}
+            <h2
+              className="text-[11px] uppercase tracking-[0.08em] font-medium flex items-center gap-2"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <span>
+                {q
+                  ? 'Matching Notebooks'
+                  : curFolder
+                  ? `Notebooks in ${curFolder.name}`
+                  : showAllBooks
+                  ? 'All Notebooks'
+                  : 'Loose Notebooks'}
+              </span>
+              <span className="tabular-nums opacity-65">
+                {!curFolder && !q && !showAllBooks ? unfiledCount : visibleNotebooks.length}
+              </span>
             </h2>
             {!curFolder && !q && !showAllBooks && notebooks.length > unfiledCount && (
               <button
                 onClick={() => setShowAllBooks(true)}
-                className="text-[11px] text-[#f5db9f] hover:underline"
+                className="text-[12px] font-medium hover:underline"
+                style={{ color: 'var(--accent-text)' }}
               >
-                View all {notebooks.length} notebooks →
+                Show all {notebooks.length} notebooks
               </button>
             )}
           </div>
 
           {visibleNotebooks.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.02] py-10 px-4 text-center space-y-3">
-              <p className="text-xs text-zinc-400">
+            <div
+              className="rounded-xl border border-dashed py-11 px-5 text-center space-y-3"
+              style={{ borderColor: 'var(--border-strong)' }}
+            >
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
                 {q
                   ? `No notebooks matched "${search}".`
                   : curFolder
-                  ? `This folder is empty. Create a notebook inside "${curFolder.name}" or drag one here!`
-                  : 'All your notebooks are neatly organized inside your folders above!'}
+                  ? `No notebooks inside "${curFolder.name}" yet. Start one or drag a book here.`
+                  : 'Every notebook is neatly filed inside your folders above.'}
               </p>
               <button
                 onClick={() => onCreateNotebook(selectedFolderId)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e]"
+                className="folio-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium"
               >
                 <Plus className="w-3.5 h-3.5" /> New Notebook{curFolder ? ` in ${curFolder.name}` : ''}
               </button>
             </div>
           ) : viewMode === 'grid' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pr-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pr-2.5">
               {visibleNotebooks.map((nb) => {
-                const preview = (nb.pages[0]?.content || '').trim().slice(0, 72);
+                const preview = (nb.pages[0]?.content || '').trim().replace(/\s+/g, ' ').slice(0, 78);
                 const hasBookmark = nb.pages.some((p) => p.bookmarked);
                 const styleName = PAPER_STYLES.find((s) => s.id === nb.paperStyle)?.name || 'Ruled';
                 return (
@@ -556,55 +604,67 @@ export const HomeDashboard: React.FC<Props> = ({
                       setDropTarget(null);
                     }}
                     onClick={() => onOpenNotebook(nb.id)}
-                    className="book-card group cursor-pointer p-5 pl-7 flex flex-col justify-between min-h-[200px]"
+                    className={`book-card group cursor-pointer p-5 pl-8 flex flex-col justify-between min-h-[214px] ${
+                      nb.binding === 'spiral' ? 'is-spiral' : ''
+                    }`}
                     style={{ '--card-cover': nb.coverColor } as React.CSSProperties}
                   >
+                    {/* Subtle satin ribbon peek for bookmarked books */}
                     {hasBookmark && (
                       <div
-                        className="absolute top-0 right-5 w-4 h-7 pointer-events-none"
+                        className="absolute top-0 right-5 w-3.5 h-6 pointer-events-none"
                         style={{
-                          clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%)',
-                          background: 'linear-gradient(180deg, #d14d3d, #a93224)',
-                          boxShadow: '0 2px 6px rgba(0,0,0,0.35)'
+                          clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%)',
+                          background: 'linear-gradient(180deg, #bf4f3a, #8d3323)',
+                          boxShadow: '0 2px 5px rgba(0,0,0,0.32)'
                         }}
                       />
                     )}
 
                     <div>
-                      <div className="flex items-start justify-between gap-2 pr-3">
-                        <span className="text-[10px] uppercase tracking-widest text-[#f5ebd8]/75 font-medium truncate">
-                          {showAllBooks || q ? `📁 ${getFolderName(nb.folderId)}` : nb.binding === 'spiral' ? 'Spiral Bound' : 'Hardcover'}
+                      {/* Quiet top row: discreet label + hover-only action pill */}
+                      <div className="flex items-center justify-between gap-2 min-h-[26px]">
+                        <span className="text-[10px] uppercase tracking-[0.12em] text-[#f3eadb]/65 font-medium truncate">
+                          {showAllBooks || q
+                            ? getFolderName(nb.folderId)
+                            : nb.binding === 'spiral'
+                            ? 'Spiral'
+                            : 'Hardcover'}
                         </span>
-                        <div className="flex items-center gap-0.5 shrink-0">
+
+                        <div
+                          className="reveal-on-hover flex items-center gap-0.5 px-1 py-0.5 rounded-lg backdrop-blur-sm shrink-0"
+                          style={{ background: 'rgba(18, 14, 11, 0.42)' }}
+                        >
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               setMoveModalNb(nb);
                             }}
-                            className="p-1.5 rounded-lg bg-black/25 hover:bg-black/45 text-[#f5ebd8]"
+                            className="p-1 rounded-md text-[#f3eadb]/85 hover:text-white hover:bg-white/15"
                             title="Move to folder"
                           >
-                            <FolderIcon className="w-3.5 h-3.5" />
+                            <FolderIcon className="w-3 h-3" />
                           </button>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               onDuplicateNotebook(nb.id);
                             }}
-                            className="p-1.5 rounded-lg bg-black/25 hover:bg-black/45 text-[#f5ebd8]"
+                            className="p-1 rounded-md text-[#f3eadb]/85 hover:text-white hover:bg-white/15"
                             title="Duplicate notebook"
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy className="w-3 h-3" />
                           </button>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               onOpenInNewTab(nb.id);
                             }}
-                            className="p-1.5 rounded-lg bg-black/25 hover:bg-black/45 text-[#f5ebd8]"
+                            className="p-1 rounded-md text-[#f3eadb]/85 hover:text-white hover:bg-white/15"
                             title="Open in new browser tab"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
+                            <ExternalLink className="w-3 h-3" />
                           </button>
                           {notebooks.length > 1 && (
                             <button
@@ -612,110 +672,128 @@ export const HomeDashboard: React.FC<Props> = ({
                                 e.stopPropagation();
                                 if (confirm(`Delete "${nb.name}"?`)) onDeleteNotebook(nb.id);
                               }}
-                              className="p-1.5 rounded-lg bg-black/25 hover:bg-rose-600/80 text-[#f5ebd8]"
+                              className="p-1 rounded-md text-[#f3eadb]/85 hover:text-white hover:bg-rose-700/70"
                               title="Delete notebook"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3 h-3" />
                             </button>
                           )}
                         </div>
                       </div>
 
-                      <h3
-                        className="mt-3 font-semibold text-lg leading-snug text-[#fdf8ee] drop-shadow-sm line-clamp-2"
-                        style={{ fontFamily: "'Lora', Georgia, serif" }}
-                      >
+                      {/* Embossed-style Newsreader Book Title */}
+                      <h3 className="folio-serif mt-4 font-medium text-[20px] leading-snug text-[#f7f2e8] line-clamp-2 tracking-[-0.01em]">
                         {nb.name}
                       </h3>
-                      <p className="text-xs text-[#f5ebd8]/75 mt-2 line-clamp-2 leading-relaxed">
-                        {preview || 'Open this hardcover notebook to write or sketch.'}
+                      <p className="text-[12px] text-[#f3eadb]/65 mt-2 line-clamp-2 leading-relaxed">
+                        {preview || 'Blank pages ready for writing or sketching.'}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-[#f5ebd8]/80 mt-4 pt-2.5 border-t border-white/15">
-                      <span>{nb.pages.length} page{nb.pages.length === 1 ? '' : 's'}</span>
-                      <span>{styleName} · {nb.paperTint}</span>
+                    <div className="flex items-center justify-between text-[11px] text-[#f3eadb]/70 mt-5 pt-2.5 border-t border-white/[0.12] tabular-nums">
+                      <span>
+                        {nb.pages.length} {nb.pages.length === 1 ? 'page' : 'pages'}
+                      </span>
+                      <span className="capitalize">
+                        {styleName} · {nb.paperTint}
+                      </span>
                     </div>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="rounded-2xl bg-[#15151a] border border-white/[0.08] overflow-hidden">
-              <div className="divide-y divide-white/[0.06]">
-                {visibleNotebooks.map((nb) => {
-                  const styleName = PAPER_STYLES.find((s) => s.id === nb.paperStyle)?.name || 'Ruled';
-                  return (
-                    <div
-                      key={nb.id}
-                      draggable
-                      onDragStart={(e) => {
-                        setDragNbId(nb.id);
-                        e.dataTransfer.setData('text/plain', nb.id);
-                      }}
-                      onClick={() => onOpenNotebook(nb.id)}
-                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-white/[0.04] cursor-pointer transition"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className="w-3.5 h-5 rounded-[3px] shrink-0 border border-white/25"
-                          style={{ background: nb.coverColor }}
-                        />
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-zinc-100 truncate">{nb.name}</div>
-                          <div className="text-[11px] text-zinc-500 truncate">
-                            📁 {getFolderName(nb.folderId)} · {nb.pages.length} pages · {styleName}
-                          </div>
+            <div className="folio-bar rounded-xl overflow-hidden divide-y" style={{ borderColor: 'var(--border-hairline)' }}>
+              {visibleNotebooks.map((nb) => {
+                const styleName = PAPER_STYLES.find((s) => s.id === nb.paperStyle)?.name || 'Ruled';
+                return (
+                  <div
+                    key={nb.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragNbId(nb.id);
+                      e.dataTransfer.setData('text/plain', nb.id);
+                    }}
+                    onClick={() => onOpenNotebook(nb.id)}
+                    className="group flex items-center justify-between gap-4 px-4 py-3 cursor-pointer transition-colors"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-3)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span
+                        className="w-3.5 h-5 rounded-[2px] shrink-0 shadow-sm relative overflow-hidden"
+                        style={{ background: nb.coverColor }}
+                      >
+                        <span className="absolute inset-y-0 left-0 w-[3px] bg-black/25" />
+                      </span>
+                      <div className="min-w-0">
+                        <div
+                          className="folio-serif text-[15px] font-medium truncate leading-tight"
+                          style={{ color: 'var(--ink-primary)' }}
+                        >
+                          {nb.name}
+                        </div>
+                        <div className="text-[11px] truncate mt-0.5 tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                          {getFolderName(nb.folderId)}
+                          <span className="mx-1.5 opacity-45">·</span>
+                          {nb.pages.length} {nb.pages.length === 1 ? 'page' : 'pages'}
+                          <span className="mx-1.5 opacity-45">·</span>
+                          {styleName}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setMoveModalNb(nb);
-                          }}
-                          className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white"
-                          title="Move to folder"
-                        >
-                          <FolderIcon className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDuplicateNotebook(nb.id);
-                          }}
-                          className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white"
-                          title="Duplicate"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenInNewTab(nb.id);
-                          }}
-                          className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white"
-                          title="Open in new tab"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-                        {notebooks.length > 1 && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (confirm(`Delete "${nb.name}"?`)) onDeleteNotebook(nb.id);
-                            }}
-                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div className="reveal-on-hover flex items-center gap-0.5 shrink-0">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMoveModalNb(nb);
+                        }}
+                        className="folio-btn-quiet p-1.5 rounded-md"
+                        title="Move to folder"
+                      >
+                        <FolderIcon className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDuplicateNotebook(nb.id);
+                        }}
+                        className="folio-btn-quiet p-1.5 rounded-md"
+                        title="Duplicate"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenInNewTab(nb.id);
+                        }}
+                        className="folio-btn-quiet p-1.5 rounded-md"
+                        title="Open in new tab"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                      {notebooks.length > 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm(`Delete "${nb.name}"?`)) onDeleteNotebook(nb.id);
+                          }}
+                          className="p-1.5 rounded-md transition"
+                          style={{ color: 'var(--ink-muted)' }}
+                          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger-text)')}
+                          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--ink-muted)')}
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
@@ -724,23 +802,28 @@ export const HomeDashboard: React.FC<Props> = ({
       {/* Create / Edit Folder Modal */}
       {folderModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className="folio-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setFolderModal(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#18181c] border border-white/10 p-5 space-y-4 shadow-2xl"
+            className="folio-modal w-full max-w-sm rounded-2xl p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-base text-white" style={{ fontFamily: "'Lora', Georgia, serif" }}>
+              <h2 className="folio-serif font-medium text-lg">
                 {folderModal.mode === 'create' ? (curFolder ? 'New Subfolder' : 'New Folder') : 'Edit Folder'}
               </h2>
-              <button onClick={() => setFolderModal(null)} className="p-1 rounded-lg hover:bg-white/10 text-zinc-400">
+              <button onClick={() => setFolderModal(null)} className="folio-btn-quiet p-1 rounded-lg">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1">Folder Name</label>
+              <label
+                className="block text-[10.5px] uppercase tracking-[0.08em] font-medium mb-1.5"
+                style={{ color: 'var(--ink-muted)' }}
+              >
+                Folder Name
+              </label>
               <input
                 autoFocus
                 value={folderModal.name}
@@ -748,35 +831,46 @@ export const HomeDashboard: React.FC<Props> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') submitFolderModal();
                 }}
-                placeholder="e.g. College Notes, Work, Journals"
-                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-zinc-100 focus:outline-none focus:border-[#c9a25e]"
+                placeholder="e.g. Journals, Research, Studio"
+                className="folio-input w-full px-3 py-2 rounded-lg text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-zinc-500 mb-1.5">Folder Color</label>
+              <label
+                className="block text-[10.5px] uppercase tracking-[0.08em] font-medium mb-2"
+                style={{ color: 'var(--ink-muted)' }}
+              >
+                Tab Color
+              </label>
               <div className="flex items-center gap-2 flex-wrap">
                 {FOLDER_COLORS.map((hex) => (
                   <button
                     key={hex}
                     onClick={() => setFolderModal({ ...folderModal, color: hex })}
-                    className={`w-7 h-7 rounded-full border-2 transition ${
-                      folderModal.color === hex ? 'border-white scale-110' : 'border-transparent hover:scale-105'
+                    className={`w-6 h-6 rounded-full transition ${
+                      folderModal.color === hex ? 'scale-110 ring-2 ring-offset-2' : 'opacity-80 hover:opacity-100'
                     }`}
-                    style={{ background: hex }}
+                    style={
+                      {
+                        background: hex,
+                        '--tw-ring-color': 'var(--ink-primary)',
+                        '--tw-ring-offset-color': 'var(--surface-elevated)'
+                      } as React.CSSProperties
+                    }
                   />
                 ))}
               </div>
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 onClick={() => setFolderModal(null)}
-                className="px-3.5 py-1.5 rounded-lg text-xs bg-white/[0.06] text-zinc-300 hover:bg-white/[0.1]"
+                className="folio-btn-secondary px-3.5 py-1.5 rounded-lg text-xs font-medium"
               >
                 Cancel
               </button>
               <button
                 onClick={submitFolderModal}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#c9a25e] text-[#1a140f] hover:bg-[#d8b26e]"
+                className="folio-btn-primary px-4 py-1.5 rounded-lg text-xs font-medium"
               >
                 {folderModal.mode === 'create' ? 'Create Folder' : 'Save'}
               </button>
@@ -785,21 +879,21 @@ export const HomeDashboard: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Move Notebook to Folder Modal */}
+      {/* Move Notebook Modal */}
       {moveModalNb && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className="folio-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setMoveModalNb(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#18181c] border border-white/10 p-5 space-y-3 shadow-2xl"
+            className="folio-modal w-full max-w-sm rounded-2xl p-5 space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-sm text-white truncate pr-2">
-                Move "{moveModalNb.name}"
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="folio-serif font-medium text-base truncate">
+                Move “{moveModalNb.name}”
               </h2>
-              <button onClick={() => setMoveModalNb(null)} className="p-1 rounded-lg hover:bg-white/10 text-zinc-400">
+              <button onClick={() => setMoveModalNb(null)} className="folio-btn-quiet p-1 rounded-lg shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -809,13 +903,12 @@ export const HomeDashboard: React.FC<Props> = ({
                   onMoveNotebook(moveModalNb.id, null);
                   setMoveModalNb(null);
                 }}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-left ${
-                  !moveModalNb.folderId
-                    ? 'bg-[#c9a25e]/20 text-[#f5db9f] font-medium'
-                    : 'bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200'
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-left transition ${
+                  !moveModalNb.folderId ? 'folio-chip-active' : 'folio-btn-quiet'
                 }`}
               >
-                <FolderOpen className="w-4 h-4 text-zinc-400" /> Home (No Folder)
+                <FolderOpen className="w-4 h-4 opacity-70" />
+                <span>Library (Unfiled)</span>
               </button>
               {folders.map((f) => (
                 <button
@@ -824,13 +917,11 @@ export const HomeDashboard: React.FC<Props> = ({
                     onMoveNotebook(moveModalNb.id, f.id);
                     setMoveModalNb(null);
                   }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-left ${
-                    moveModalNb.folderId === f.id
-                      ? 'bg-[#c9a25e]/20 text-[#f5db9f] font-medium'
-                      : 'bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200'
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-left transition ${
+                    moveModalNb.folderId === f.id ? 'folio-chip-active' : 'folio-btn-quiet'
                   }`}
                 >
-                  <FolderIcon className="w-4 h-4 shrink-0" style={{ color: f.color, fill: `${f.color}33` }} />
+                  <FolderIcon className="w-4 h-4 shrink-0" style={{ color: f.color, fill: `${f.color}28` }} />
                   <span className="truncate">{f.name}</span>
                 </button>
               ))}

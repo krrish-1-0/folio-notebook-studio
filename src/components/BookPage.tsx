@@ -91,13 +91,13 @@ export const BookPage: React.FC<Props> = ({
         <div className="ribbon-shape" />
       </button>
 
-      {/* Journal Page Header */}
+      {/* Editorial Page Header */}
       <div className="nb-page-header">
         <input
           className="nb-page-title"
           value={page.title}
           onChange={(e) => onUpdatePage({ title: e.target.value })}
-          placeholder={`Page ${pageIndex + 1} title...`}
+          placeholder={`Page ${pageIndex + 1} title…`}
         />
         <input
           className="nb-page-date"
@@ -107,15 +107,15 @@ export const BookPage: React.FC<Props> = ({
         />
       </div>
 
-      {/* Scrollable Ruled/Grid/Dot/Blank Writing & Vector Drawing Surface */}
+      {/* Scrollable Ruled / Grid / Dot / Blank Writing & Vector Drawing Surface */}
       <div className="nb-scroll-wrap">
         <div className="nb-paper-canvas">
           {readMode ? (
             <div
               className="nb-editor-text whitespace-pre-wrap break-words relative z-10"
-              style={hasTable ? { fontFamily: "'JetBrains Mono', monospace", fontSize: '13px' } : undefined}
+              style={hasTable ? { fontFamily: "'JetBrains Mono', monospace", fontSize: '12.5px' } : undefined}
             >
-              {(page.content || 'Nothing written yet. Tap Edit to start writing.').split(URL_SPLIT_REGEX).map((part, i) => {
+              {(page.content || 'Nothing written yet. Switch to Edit to begin writing.').split(URL_SPLIT_REGEX).map((part, i) => {
                 if (!URL_MATCH_TEST.test(part)) return <React.Fragment key={i}>{part}</React.Fragment>;
                 const clean = part.replace(/[.,;:!?]+$/, '');
                 const trail = part.slice(clean.length);
@@ -126,7 +126,8 @@ export const BookPage: React.FC<Props> = ({
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-600 underline decoration-blue-500/70 hover:opacity-75 font-medium"
+                      className="underline decoration-current/50 hover:opacity-75 font-medium"
+                      style={{ color: notebook.paperTint === 'midnight' ? '#e4956d' : '#9d441f' }}
                     >
                       {clean}
                     </a>
@@ -158,8 +159,8 @@ export const BookPage: React.FC<Props> = ({
                   onUpdatePage({ content: next });
                 }
               }}
-              placeholder="Write freely on this page, paste tables/lists to auto-arrange, or pick Pen above to draw..."
-              style={hasTable ? { fontFamily: "'JetBrains Mono', monospace", fontSize: '13px' } : undefined}
+              placeholder="Write freely, paste tables or lists to auto-arrange, or choose Pen above to sketch…"
+              style={hasTable ? { fontFamily: "'JetBrains Mono', monospace", fontSize: '12.5px' } : undefined}
               className={`nb-editor-text overflow-hidden relative z-10 ${tool !== 'type' ? 'pointer-events-none select-none' : ''}`}
             />
           )}
@@ -176,13 +177,16 @@ export const BookPage: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Quick Clickable Links Bar */}
+      {/* Discreet Inline Links Bar */}
       {detectedLinks.length > 0 && (
         <div
-          className="no-print flex items-center gap-1.5 px-4 py-1.5 border-t border-black/[0.08] overflow-x-auto relative z-10"
+          className="no-print flex items-center gap-1.5 px-5 py-1.5 border-t border-black/[0.06] overflow-x-auto relative z-10"
           style={{ background: 'var(--paper-bg)' }}
         >
-          <span className="text-[10px] uppercase tracking-wider shrink-0" style={{ color: 'var(--paper-muted)' }}>
+          <span
+            className="text-[10px] uppercase tracking-wider font-medium shrink-0"
+            style={{ color: 'var(--paper-muted)' }}
+          >
             Links
           </span>
           {detectedLinks.map((lnk) => (
@@ -191,22 +195,28 @@ export const BookPage: React.FC<Props> = ({
               href={lnk.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-500/15 text-blue-700 hover:bg-blue-500/25 max-w-[210px]"
-              style={notebook.paperTint === 'midnight' ? { color: '#7dd3fc', background: 'rgba(56,189,248,0.16)' } : undefined}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition hover:opacity-85 max-w-[210px]"
+              style={
+                notebook.paperTint === 'midnight'
+                  ? { color: '#e4956d', background: 'rgba(201,111,67,0.16)' }
+                  : { color: '#8f3f1e', background: 'rgba(180,83,42,0.10)' }
+              }
             >
               <span className="truncate">{lnk.label}</span>
-              <ExternalLink className="w-3 h-3 shrink-0" />
+              <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
             </a>
           ))}
         </div>
       )}
 
-      {/* Journal Page Footer */}
+      {/* Calm Page Footer */}
       <div className="nb-page-footer">
-        <span className="truncate max-w-[55%]">
-          {sideClass === 'right-page' ? `${paperStyleName} · ${wordCount}w` : `${notebook.name} · ${wordCount}w`}
+        <span className="truncate max-w-[60%]">
+          {sideClass === 'right-page'
+            ? `${paperStyleName} · ${wordCount} ${wordCount === 1 ? 'word' : 'words'}`
+            : `${notebook.name} · ${wordCount} ${wordCount === 1 ? 'word' : 'words'}`}
         </span>
-        <span className="font-medium shrink-0">Page {pageIndex + 1}</span>
+        <span className="font-medium tabular-nums shrink-0">{pageIndex + 1}</span>
       </div>
     </div>
   );

@@ -92,6 +92,7 @@ export const PAPER_STYLES: { id: PaperStyle; name: string }[] = [
 ];
 
 export const NOTEBOOK_FONTS: { label: string; value: string }[] = [
+  { label: 'Newsreader Serif', value: "'Newsreader', 'Lora', Georgia, serif" },
   { label: 'Editorial Serif', value: "'Lora', Georgia, serif" },
   { label: 'Handwriting', value: "'Caveat', cursive" },
   { label: 'Pen Script', value: "'Kalam', cursive" },
