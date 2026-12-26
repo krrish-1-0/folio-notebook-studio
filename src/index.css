@@ -1024,3 +1024,9 @@ body.focus-mode aside {
     transition: none !important;
   }
 }
+
+/* Accessible keyboard focus ring */
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent, #c46a47);
+  outline-offset: 2px;
+}
